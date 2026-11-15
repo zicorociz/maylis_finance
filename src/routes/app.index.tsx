@@ -34,11 +34,15 @@ import {
 } from "@/lib/dashboard";
 import { Money, usePrivacy } from "@/lib/privacy";
 import { formatIDR, formatDateID, todayISO, addAmounts } from "@/lib/money";
+import { useLanguage, LanguageToggle, type TranslationKey } from "@/lib/i18n";
+
 export const Route = createFileRoute("/app/")({
   component: Overview,
   head: () => ({ meta: [{ title: "Overview · Maylis Finance" }] }),
 });
+
 function Overview() {
+  const { t, lang } = useLanguage();
   const { user } = useAuth();
   const profile = useProfile(user?.id);
   const accounts = useAccounts(user?.id),
@@ -65,11 +69,14 @@ function Overview() {
     }
     return list;
   }, [summary.data]);
+
   function add() {
     setEditing(null);
     setEntryOpen(true);
   }
-  const firstName = profile.data?.full_name?.split(" ")[0] || "there";
+
+  const firstName = profile.data?.full_name?.split(" ")[0] || (lang === "id" ? "Kawan" : "there");
+
   if (viewMode === "hub")
     return (
       <>
@@ -84,42 +91,46 @@ function Overview() {
         <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
       </>
     );
+
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Button variant="outline" className="px-3" onClick={() => setViewMode("hub")}>
-          <ArrowLeft size={16} />
-          Kembali ke Menu Cepat
-        </Button>
-        <Button className="px-4" onClick={add}>
-          <Plus size={16} />
-          Isi Data
-        </Button>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" className="px-3" onClick={() => setViewMode("hub")}>
+            <ArrowLeft size={16} />
+            {t("backToHub")}
+          </Button>
+          <Button className="px-4" onClick={add}>
+            <Plus size={16} />
+            {t("fillData")}
+          </Button>
+        </div>
+        <LanguageToggle />
       </div>
       <div className="page-heading">
         <PageHeader
-          title={`A little clearer, ${firstName}.`}
-          description="Your money at a glance. More calm, less guesswork."
+          title={`${t("greetingTitle")} ${firstName}.`}
+          description={t("greetingDesc")}
         />
         <Button onClick={add}>
           <Plus size={17} />
-          Add entry
+          {t("addEntry")}
         </Button>
       </div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="eyebrow">YOUR MONEY OVERVIEW</p>
+        <p className="eyebrow">{t("moneyOverview")}</p>
         <select
           className="native-select !w-auto"
-          aria-label="Dashboard period"
+          aria-label={t("dashboardPeriod")}
           value={period.key}
           onChange={(e) => {
             const key = e.target.value as PeriodKey;
             setPeriod(key === "custom" ? { ...period, key } : periodRange(key));
           }}
         >
-          {Object.entries(PERIOD_LABEL).map(([key, label]) => (
+          {Object.entries(PERIOD_LABEL).map(([key, defaultLabel]) => (
             <option key={key} value={key}>
-              {label}
+              {t(key as TranslationKey) !== key ? t(key as TranslationKey) : defaultLabel}
             </option>
           ))}
         </select>
@@ -127,7 +138,7 @@ function Overview() {
       {period.key === "custom" && (
         <div className="mb-5 grid max-w-lg grid-cols-2 gap-3">
           <label className="space-y-1 text-xs">
-            From
+            {t("from")}
             <Input
               type="date"
               aria-label="Period start"
@@ -137,7 +148,7 @@ function Overview() {
             />
           </label>
           <label className="space-y-1 text-xs">
-            Through
+            {t("through")}
             <Input
               type="date"
               aria-label="Period end"
@@ -150,8 +161,8 @@ function Overview() {
       )}
       {!validRange ? (
         <ErrorState
-          title="Check your date range"
-          message="Choose a start and end date through today, in Jakarta time."
+          title={t("checkDateRange")}
+          message={t("checkDateRangeMsg")}
           retry={() => setPeriod(periodRange("this-month"))}
         />
       ) : accounts.isError || summary.isError ? (
@@ -165,12 +176,12 @@ function Overview() {
         <LoadingState />
       ) : !accounts.data.length ? (
         <EmptyStateCard
-          title="Your money deserves a home"
-          description="Add a bank, e-wallet or cash account. Your opening balance will start your money story."
+          title={t("emptyAccountsTitle")}
+          description={t("emptyAccountsDesc")}
           action={
             <Button onClick={() => setAccountOpen(true)}>
               <Plus size={16} />
-              Add an account
+              {t("addAnAccount")}
             </Button>
           }
         />
@@ -178,13 +189,13 @@ function Overview() {
         <>
           {(summary.isFetching || accounts.isFetching) && (
             <p role="status" className="mb-3 text-xs text-muted-foreground">
-              Updating your figures…
+              {t("updatingFigures")}
             </p>
           )}
           <section className="overview-hero">
             <div className="wealth-card">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold text-white">Total wealth</span>
+                <span className="text-sm font-semibold text-white">{t("totalWealth")}</span>
                 <span className="rounded-full border-2 border-white px-3 py-1 text-[10px] font-semibold tracking-widest">
                   IDR
                 </span>
@@ -193,21 +204,21 @@ function Overview() {
                 <Money value={summary.data.totalMoney} />
               </p>
               <p className="text-xs font-medium leading-relaxed text-white">
-                Across {accounts.data.length} accounts, including archived balances.
+                {t("acrossAccounts").replace("{count}", String(accounts.data.length))}
                 <br />
-                As of {formatDateID(summary.data.asOf)} · Jakarta
+                {t("asOf")} {formatDateID(summary.data.asOf)} · {t("jakarta")}
               </p>
               <div className="wealth-footer">
                 <span className="flex items-center gap-2 text-xs font-semibold text-white">
                   <span className="size-2 rounded-full border border-black bg-[#FFC83D]" />
-                  One view. Your whole picture.
+                  {t("oneView")}
                 </span>
                 <Wallet size={23} className="text-white" />
               </div>
             </div>
             <div className="period-card">
-              <p className="eyebrow">THIS PERIOD</p>
-              <p className="mt-4 text-sm text-muted-foreground">Your money changed by</p>
+              <p className="eyebrow">{t("thisPeriod")}</p>
+              <p className="mt-4 text-sm text-muted-foreground">{t("moneyChangedBy")}</p>
               <p className="mt-2 text-3xl font-semibold tracking-tight">
                 <Money signed value={summary.data.netChange} />
               </p>
@@ -216,18 +227,18 @@ function Overview() {
               </p>
               <div className="mt-5 border-t border-border pt-4 text-xs">
                 <p className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">From income & costs</span>
+                  <span className="text-muted-foreground">{t("fromIncomeCosts")}</span>
                   <Money signed value={summary.data.operatingChange} />
                 </p>
                 {summary.data.openingAdditions !== 0 && (
                   <p className="mt-2 flex justify-between gap-2">
-                    <span className="text-muted-foreground">Opening balances added</span>
+                    <span className="text-muted-foreground">{t("openingBalancesAdded")}</span>
                     <Money value={summary.data.openingAdditions} />
                   </p>
                 )}
                 {summary.data.adjustments !== 0 && (
                   <p className="mt-2 flex justify-between gap-2">
-                    <span className="text-muted-foreground">Balance corrections</span>
+                    <span className="text-muted-foreground">{t("balanceCorrections")}</span>
                     <Money signed value={summary.data.adjustments} />
                   </p>
                 )}
@@ -236,39 +247,39 @@ function Overview() {
           </section>
           <section className="metric-grid">
             <Metric
-              label="Income"
+              label={t("income")}
               amount={summary.data.income}
-              hint="Money you received"
+              hint={t("incomeHint")}
               positive
             />
             <Metric
-              label="Spending"
+              label={t("spending")}
               amount={summary.data.spending}
-              hint="Purchases, excluding fees"
+              hint={t("spendingHint")}
             />
             <Metric
-              label="Interest"
+              label={t("interest")}
               amount={summary.data.interest}
-              hint="Interest you recorded"
+              hint={t("interestHint")}
               positive
             />
-            <Metric label="Fees" amount={summary.data.fees} hint="All actual recorded costs" />
+            <Metric label={t("fees")} amount={summary.data.fees} hint={t("feesHint")} />
           </section>
           <div className="dashboard-columns">
             <section className="card-surface p-5 sm:p-6">
               <div className="section-heading">
                 <div>
-                  <p className="eyebrow">THE EVERYDAY PICTURE</p>
-                  <h2 className="mt-1 text-lg font-extrabold tracking-tight">Spending rhythm</h2>
+                  <p className="eyebrow">{t("everydayPicture")}</p>
+                  <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t("spendingRhythm")}</h2>
                 </div>
                 <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
-                  By day
+                  {t("byDay")}
                 </span>
               </div>
               {hidden ? (
                 <ChartHidden />
               ) : summary.data.spendingByDay.length === 0 ? (
-                <div className="chart-empty">No spending recorded in this period.</div>
+                <div className="chart-empty">{t("noSpendingPeriod")}</div>
               ) : (
                 <div
                   className="mt-6 h-52 min-w-0"
@@ -297,7 +308,7 @@ function Overview() {
                         labelFormatter={(_, payload) =>
                           formatDateID(String(payload[0]?.payload?.date ?? ""))
                         }
-                        formatter={(v) => [formatIDR(Number(v)), "Spending"]}
+                        formatter={(v) => [formatIDR(Number(v)), t("spending")]}
                         contentStyle={{
                           borderRadius: 12,
                           border: "2px solid #111111",
@@ -319,16 +330,16 @@ function Overview() {
                 </div>
               )}
               <p className="mt-3 text-xs text-muted-foreground">
-                Purchases only. Fees and transfers are shown separately.
+                {t("purchasesOnlyNote")}
               </p>
             </section>
             <section className="card-surface p-5 sm:p-6">
-              <p className="eyebrow">WHERE IT WENT</p>
-              <h2 className="mt-1 text-lg font-extrabold tracking-tight">Spending mix</h2>
+              <p className="eyebrow">{t("whereItWent")}</p>
+              <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t("spendingMix")}</h2>
               {hidden ? (
                 <ChartHidden />
               ) : summary.data.spendingByCategory.length === 0 ? (
-                <div className="chart-empty">Categories will appear after your first expense.</div>
+                <div className="chart-empty">{t("categoriesAppearNote")}</div>
               ) : (
                 <div className="mt-6 space-y-5">
                   {summary.data.spendingByCategory.slice(0, 5).map((c, i) => (
@@ -353,9 +364,9 @@ function Overview() {
           </div>
           <section className="mt-8">
             <div className="section-heading">
-              <h2 className="text-lg font-extrabold tracking-tight">Your accounts</h2>
+              <h2 className="text-lg font-extrabold tracking-tight">{t("yourAccounts")}</h2>
               <Link to="/app/accounts" className="text-sm font-bold text-[#111111] hover:underline">
-                Manage accounts <ArrowRight size={14} className="inline" />
+                {t("manageAccounts")} <ArrowRight size={14} className="inline" />
               </Link>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -387,24 +398,24 @@ function Overview() {
                 ))}
               <button className="add-account-tile" onClick={() => setAccountOpen(true)}>
                 <Plus size={22} />
-                <span>Add an account</span>
+                <span>{t("addAnAccount")}</span>
               </button>
             </div>
           </section>
           <div className="dashboard-columns mt-8">
             <section>
               <div className="section-heading mb-4">
-                <h2 className="text-lg font-extrabold tracking-tight">Recent activity</h2>
+                <h2 className="text-lg font-extrabold tracking-tight">{t("recentActivity")}</h2>
                 <Link
                   to="/app/transactions"
                   className="text-sm font-bold text-[#111111] hover:underline"
                 >
-                  View all <ArrowRight size={14} className="inline" />
+                  {t("viewAll")} <ArrowRight size={14} className="inline" />
                 </Link>
               </div>
               {ledger.isError || categories.isError ? (
                 <ErrorState
-                  title="Activity unavailable"
+                  title={t("activityUnavailable")}
                   retry={() => {
                     void ledger.refetch();
                     void categories.refetch();
@@ -423,11 +434,11 @@ function Overview() {
                   }}
                   emptyState={
                     <EmptyStateCard
-                      title="Start your money story"
-                      description="Your first entry is a small step toward a clearer picture."
+                      title={t("startMoneyStory")}
+                      description={t("startMoneyStoryDesc")}
                       action={
                         <Button variant="outline" onClick={add}>
-                          Add an entry
+                          {t("addAnEntry")}
                         </Button>
                       }
                     />
@@ -437,7 +448,7 @@ function Overview() {
             </section>
             <section className="card-surface h-fit p-5 sm:p-6">
               <div className="section-heading">
-                <h2 className="text-lg font-extrabold tracking-tight">Money in balance</h2>
+                <h2 className="text-lg font-extrabold tracking-tight">{t("moneyInBalance")}</h2>
                 {summary.data.reconciliationGap === 0 ? (
                   <CheckCircle2 className="text-primary" size={20} />
                 ) : (
@@ -445,22 +456,22 @@ function Overview() {
                 )}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Independent balances, checked against your activity.
+                {t("independentBalancesDesc")}
               </p>
               <dl className="mt-5 space-y-3 text-sm">
-                <Flow label="Period starting money" value={summary.data.startingMoney} />
-                <Flow label="Opening balances added" value={summary.data.openingAdditions} />
+                <Flow label={t("periodStartingMoney")} value={summary.data.startingMoney} />
+                <Flow label={t("openingBalancesAdded")} value={summary.data.openingAdditions} />
                 <Flow
-                  label="Income + interest"
+                  label={t("incomePlusInterest")}
                   value={addAmounts(summary.data.income, summary.data.interest)}
                 />
                 <Flow
-                  label="Spending + fees"
+                  label={t("spendingPlusFees")}
                   value={-addAmounts(summary.data.spending, summary.data.fees)}
                 />
-                <Flow label="Balance corrections" value={summary.data.adjustments} />
+                <Flow label={t("balanceCorrections")} value={summary.data.adjustments} />
                 <div className="border-t border-border pt-3 font-semibold">
-                  <Flow label="Period ending money" value={summary.data.endingMoney} />
+                  <Flow label={t("periodEndingMoney")} value={summary.data.endingMoney} />
                 </div>
               </dl>
               {summary.data.reconciliationGap !== 0 ? (
@@ -468,37 +479,36 @@ function Overview() {
                   role="alert"
                   className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
                 >
-                  Figures disagree by <Money value={summary.data.reconciliationGap} />. Refresh,
-                  then contact support if the gap remains.
+                  {t("figuresDisagreePrefix")} <Money value={summary.data.reconciliationGap} />
+                  {t("figuresDisagreeSuffix")}
                 </p>
               ) : (
-                <p className="mt-4 text-xs text-primary">Balances and recorded flows agree.</p>
+                <p className="mt-4 text-xs text-primary">{t("balancesAgree")}</p>
               )}
               <div className="mt-5 flex gap-3 rounded-xl bg-muted p-3">
                 <ArrowLeftRight size={17} className="mt-0.5 shrink-0 text-muted-foreground" />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  <Money value={summary.data.transfersTotal} /> moved between your accounts. Only
-                  transfer fees reduce your wealth.
+                  <Money value={summary.data.transfersTotal} /> {t("movedBetweenAccounts")}
                 </p>
               </div>
               <details className="mt-5 border-t border-border pt-3">
                 <summary className="cursor-pointer py-3 text-xs font-semibold text-primary">
-                  Interest, fees & cash movements
+                  {t("interestFeesCashMovements")}
                 </summary>
                 <dl className="mt-3 space-y-3">
-                  <Flow label="Bank / admin fees" value={summary.data.feeBreakdown.bankFees} />
+                  <Flow label={t("bankAdminFees")} value={summary.data.feeBreakdown.bankFees} />
                   <Flow
-                    label="Transaction fees"
+                    label={t("transactionFees")}
                     value={summary.data.feeBreakdown.transactionFees}
                   />
-                  <Flow label="Transfer fees" value={summary.data.feeBreakdown.transferFees} />
-                  <Flow label="Bank or wallet → cash" value={summary.data.cashOut} />
-                  <Flow label="Cash → bank or wallet" value={summary.data.cashIn} />
+                  <Flow label={t("transferFees")} value={summary.data.feeBreakdown.transferFees} />
+                  <Flow label={t("bankToCash")} value={summary.data.cashOut} />
+                  <Flow label={t("cashToBank")} value={summary.data.cashIn} />
                 </dl>
-                <h3 className="mt-5 text-xs font-extrabold tracking-tight">Interest by account</h3>
+                <h3 className="mt-5 text-xs font-extrabold tracking-tight">{t("interestByAccount")}</h3>
                 {summary.data.interestByAccount.length === 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    No interest recorded in this period.
+                    {t("noInterestPeriod")}
                   </p>
                 ) : (
                   <dl className="mt-3 space-y-3">
@@ -508,7 +518,7 @@ function Overview() {
                   </dl>
                 )}
                 <p className="mt-4 text-xs text-muted-foreground">
-                  Cash movements are internal transfers, excluded from income and spending.
+                  {t("cashMovementsNote")}
                 </p>
               </details>
             </section>
@@ -520,6 +530,7 @@ function Overview() {
     </>
   );
 }
+
 function Metric({
   label,
   amount,
@@ -545,6 +556,7 @@ function Metric({
     </div>
   );
 }
+
 function Flow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex justify-between gap-3">
@@ -555,11 +567,13 @@ function Flow({ label, value }: { label: string; value: number }) {
     </div>
   );
 }
+
 function ChartHidden() {
+  const { t } = useLanguage();
   return (
     <div className="chart-empty">
       <EyeOff size={22} />
-      <span>Chart hidden for display privacy</span>
+      <span>{t("chartHiddenPrivacy")}</span>
     </div>
   );
 }
