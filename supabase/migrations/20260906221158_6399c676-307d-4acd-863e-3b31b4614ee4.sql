@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.dashboard_summary(date, date) FROM anon;

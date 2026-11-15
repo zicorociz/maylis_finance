@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Populated upgrade preserves ledger, marks inferred dates and requires verified reprovisioning",
+    "status": "pass"
+  },
+  {
+    "name": "Cross-user legacy account references stop upgrade without deleting evidence",
+    "status": "pass"
+  },
+  {
+    "name": "Cross-user legacy category references stop upgrade without reassigning",
+    "status": "pass"
+  },
+  {
+    "name": "Future legacy entries stop upgrade without counting future money",
+    "status": "pass"
+  },
+  {
+    "name": "Legacy NaN stops upgrade without rounding or deleting",
+    "status": "pass"
+  },
+  {
+    "name": "Historically overdrawn legacy data rolls back even late migration changes",
+    "status": "pass"
+  }
+]

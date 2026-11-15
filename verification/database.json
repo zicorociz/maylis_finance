@@ -1,0 +1,143 @@
+{
+  "engine": "PGlite (single session)",
+  "migrations": [
+    "20260812040843_7813ff40-980a-4dc5-ab42-0b1959084e64.sql",
+    "20260812040908_428ba38d-df9d-49d6-9a5e-d321e13e044f.sql",
+    "20260814232310_46f9897b-8557-4c33-af2e-b2f5ddef3d95.sql",
+    "20260906221126_1fe18b39-1972-4590-8282-11c11e0b66c4.sql",
+    "20260906221158_6399c676-307d-4acd-863e-3b31b4614ee4.sql",
+    "20260918000000_secure_financial_boundary.sql",
+    "20260918010000_reconciled_reads.sql"
+  ],
+  "tests": [
+    {
+      "name": "SEC-01 default pending and all profile escalation paths denied",
+      "status": "pass"
+    },
+    {
+      "name": "SEC-02 inactive pending missing-profile API denial",
+      "status": "pass"
+    },
+    {
+      "name": "SEC-03/04 foreign accounts categories and transfer endpoints rejected",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-01 direct ledger/account/category mutations rejected",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-02 account deletion with history rejected; unused deletion succeeds",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-03 opening/type locked after history; explicit correction preserved",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-07 future booking rejected, historical overdraft rejected",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-10 finite positive precise amounts enforced",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-09 request replay and changed payload conflict",
+      "status": "pass"
+    },
+    {
+      "name": "Transfer principal cancels; only real costs reduce wealth",
+      "status": "pass"
+    },
+    {
+      "name": "APP-02 transfer edit uses old effect and validates rollback",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-12 inactive accounts and category semantics match UI",
+      "status": "pass"
+    },
+    {
+      "name": "Anon financial RPC and private helper access denied",
+      "status": "pass"
+    },
+    {
+      "name": "Account opening validation and profile onboarding contract",
+      "status": "pass"
+    },
+    {
+      "name": "RPC update transaction cannot move or delete spent money",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-05 archived accounts remain in wealth and period scope",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-06 independent endpoints, opening additions and adjustments reconcile",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-06 injected endpoint disagreement produces nonzero gap",
+      "status": "pass"
+    },
+    {
+      "name": "FIN-08 opening effective dates exclude pre-opening wealth",
+      "status": "pass"
+    },
+    {
+      "name": "SEC-02 read RPCs reject inactive pending and missing profiles",
+      "status": "pass"
+    },
+    {
+      "name": "APP-05 cursor history covers all rows without duplicates including same timestamps",
+      "status": "pass"
+    },
+    {
+      "name": "APP-08 cash classification stays stable after attempted type rewrite",
+      "status": "pass"
+    },
+    {
+      "name": "Historical edits, fees and ledger updates keep totals consistent",
+      "status": "pass"
+    },
+    {
+      "name": "Read RPC parameter validation and row isolation",
+      "status": "pass"
+    },
+    {
+      "name": "Financial writer rejects unsupported REPEATABLE READ snapshots",
+      "status": "pass"
+    },
+    {
+      "name": "Financial writer rejects unsupported SERIALIZABLE snapshots",
+      "status": "pass"
+    },
+    {
+      "name": "All financial relations deny direct INSERT UPDATE DELETE privileges to API roles",
+      "status": "pass"
+    },
+    {
+      "name": "Trusted provisioning is replay-safe, audited and repairs missing profiles",
+      "status": "pass"
+    },
+    {
+      "name": "Legacy RPCs are removed; definer helpers cannot be executed by members",
+      "status": "pass"
+    },
+    {
+      "name": "Ownership defense also rejects trusted raw cross-user imports",
+      "status": "pass"
+    },
+    {
+      "name": "Money precision, fees, dates, correction reversals and history lock remain authoritative",
+      "status": "pass"
+    },
+    {
+      "name": "Income fees above principal reduce wealth without double counting",
+      "status": "pass"
+    }
+  ],
+  "concurrency": "external gate: set TEST_DATABASE_URL for a disposable native PostgreSQL database"
+}

@@ -1,0 +1,68 @@
+name: Verify Maylis Finance
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_SUPABASE_URL: https://maylis-fixture.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_browser_fixture
+      SUPABASE_URL: https://maylis-fixture.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_browser_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: npm run check
+      - run: bun audit
+      - run: bunx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: application-verification
+          path: test-results/
+  native-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: maylis_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d maylis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: npm run test:db
+        env:
+          TEST_DATABASE_URL: postgres://postgres:disposable-test-only@127.0.0.1:5432/maylis_test
+          ALLOW_DISPOSABLE_DATABASE: "yes"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-database-verification
+          path: test-results/database.json

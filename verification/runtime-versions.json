@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-09-19T01:51:20.808Z",
+  "node": "v24.19.0",
+  "bun": "1.4.2",
+  "chromium": "153.0.8010.0",
+  "postgresEngine": "PostgreSQL 18.3 (PGlite 0.5.8) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5), 32-bit",
+  "packages": {
+    "@electric-sql/pglite": "0.5.8",
+    "@playwright/test": "1.62.1",
+    "@supabase/supabase-js": "2.112.2",
+    "@tanstack/react-start": "1.168.32",
+    "@tanstack/react-router": "1.170.18",
+    "@tanstack/react-query": "5.101.4",
+    "react": "19.2.8",
+    "typescript": "5.9.3",
+    "vite": "8.2.0",
+    "nitro": "3.0.260603-beta"
+  }
+}

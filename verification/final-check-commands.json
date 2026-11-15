@@ -1,0 +1,32 @@
+[
+  {
+    "command": "npm run typecheck",
+    "exitCode": 0,
+    "durationMs": 4538,
+    "log": "final-typecheck.log"
+  },
+  {
+    "command": "npm run lint",
+    "exitCode": 0,
+    "durationMs": 2936,
+    "log": "final-lint.log"
+  },
+  {
+    "command": "npm test",
+    "exitCode": 0,
+    "durationMs": 512,
+    "log": "final-frontend.log"
+  },
+  {
+    "command": "npm run test:db",
+    "exitCode": 0,
+    "durationMs": 2715,
+    "log": "final-test-db.log"
+  },
+  {
+    "command": "npm run test:upgrade",
+    "exitCode": 0,
+    "durationMs": 7999,
+    "log": "final-test-upgrade.log"
+  }
+]

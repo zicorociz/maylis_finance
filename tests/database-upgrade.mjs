@@ -1,0 +1,138 @@
+/** Upgrade populated original schema; failures must roll back, never repair data silently. */
+import { PGlite } from "@electric-sql/pglite";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+const files = fs.readdirSync("supabase/migrations").sort(),
+  migration = (f) => fs.readFileSync("supabase/migrations/" + f, "utf8");
+const results = [];
+async function legacy() {
+  const db = new PGlite();
+  await db.exec(
+    `CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb,email_confirmed_at timestamptz);CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;GRANT USAGE ON SCHEMA public,auth TO anon,authenticated,service_role;`,
+  );
+  for (const f of files.slice(0, 5)) await db.exec(migration(f));
+  const u = randomUUID(),
+    v = randomUUID(),
+    a = randomUUID(),
+    b = randomUUID();
+  await db.query("insert into auth.users(id) values($1),($2)", [u, v]);
+  await db.query(
+    "insert into public.accounts(id,user_id,name,type,initial_balance,created_at) values($1,$2,'Legacy bank','bank',100,'2026-01-01'),($3,$4,'Private bank','bank',100,'2026-01-01')",
+    [a, u, b, v],
+  );
+  const scalar = async (sql, params = []) =>
+    Object.values((await db.query(sql, params)).rows[0])[0];
+  return { db, u, v, a, b, scalar };
+}
+async function test(name, fn) {
+  const f = await legacy();
+  try {
+    await fn(f);
+    results.push({ name, status: "pass" });
+    console.log("PASS", name);
+  } catch (e) {
+    results.push({ name, status: "fail", message: e.message });
+    console.error("FAIL", name, e.message);
+  } finally {
+    await f.db.close();
+  }
+}
+const upgrade = async (db) => {
+  for (const f of files.slice(5)) await db.exec(migration(f));
+};
+async function blocked(f, pattern) {
+  await assert.rejects(() => upgrade(f.db), pattern);
+  await f.db.exec("ROLLBACK");
+  assert.equal(
+    await f.scalar("select access_status from public.profiles where user_id=$1", [f.u]),
+    "active",
+  );
+  assert.equal(await f.scalar("select to_regclass('private.entitlement_events')"), null);
+  assert.equal(Number(await f.scalar("select count(*) from public.accounts")), 2);
+}
+await test("Populated upgrade preserves ledger, marks inferred dates and requires verified reprovisioning", async (f) => {
+  const id = randomUUID();
+  await f.db.query(
+    "insert into public.transactions(id,user_id,account_id,type,amount,transaction_date) values($1,$2,$3,'expense',20,'2026-02-01')",
+    [id, f.u, f.a],
+  );
+  await upgrade(f.db);
+  assert.equal(
+    Number(await f.scalar("select amount from public.transactions where id=$1", [id])),
+    20,
+  );
+  assert.equal(
+    await f.scalar("select access_status from public.profiles where user_id=$1", [f.u]),
+    "pending",
+  );
+  assert.equal(
+    await f.scalar("select opening_date_assumed from public.accounts where id=$1", [f.a]),
+    true,
+  );
+  assert.equal(
+    await f.scalar("select history_locked from public.accounts where id=$1", [f.a]),
+    true,
+  );
+  await f.db.exec("BEGIN;SET LOCAL ROLE service_role");
+  await f.db.query("select public.provision_access($1,'active','reviewed-member')", [f.u]);
+  await f.db.exec("SET LOCAL ROLE authenticated");
+  await f.db.query("select set_config('request.jwt.claim.sub',$1,true)", [f.u]);
+  assert.equal(
+    Number(
+      await f.scalar("select balance from public.account_balances where account_id=$1", [f.a]),
+    ),
+    80,
+  );
+  await f.db.exec("COMMIT");
+});
+await test("Cross-user legacy account references stop upgrade without deleting evidence", async (f) => {
+  await f.db.query(
+    "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'income',20,'2026-02-01')",
+    [f.u, f.b],
+  );
+  await blocked(f, /ownership\/category/);
+  assert.equal(Number(await f.scalar("select count(*) from public.transactions")), 1);
+});
+await test("Cross-user legacy category references stop upgrade without reassigning", async (f) => {
+  const c = randomUUID();
+  await f.db.query(
+    "insert into public.categories(id,user_id,name,type) values($1,$2,'Private','expense')",
+    [c, f.v],
+  );
+  await f.db.query(
+    "insert into public.transactions(user_id,account_id,type,amount,transaction_date,category_id) values($1,$2,'expense',20,'2026-02-01',$3)",
+    [f.u, f.a, c],
+  );
+  await blocked(f, /ownership\/category/);
+  assert.equal(await f.scalar("select category_id from public.transactions"), c);
+});
+await test("Future legacy entries stop upgrade without counting future money", async (f) => {
+  await f.db.query(
+    "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'income',20,'2099-01-01')",
+    [f.u, f.a],
+  );
+  await blocked(f, /invalid or future/);
+});
+await test("Legacy NaN stops upgrade without rounding or deleting", async (f) => {
+  await f.db.query("update public.accounts set initial_balance='NaN' where id=$1", [f.a]);
+  await blocked(f, /invalid or future/);
+  assert.equal(
+    await f.scalar("select initial_balance::text from public.accounts where id=$1", [f.a]),
+    "NaN",
+  );
+});
+await test("Historically overdrawn legacy data rolls back even late migration changes", async (f) => {
+  await f.db.query(
+    "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'expense',101,'2026-02-01')",
+    [f.u, f.a],
+  );
+  await blocked(f, /negative/);
+  assert.equal(Number(await f.scalar("select count(*) from public.transactions")), 1);
+});
+fs.mkdirSync("test-results", { recursive: true });
+fs.writeFileSync("test-results/database-upgrade.json", JSON.stringify(results, null, 2));
+console.log(
+  `${results.filter((r) => r.status === "pass").length}/${results.length} upgrade cases passed.`,
+);
+if (results.some((r) => r.status === "fail")) process.exitCode = 1;

@@ -1,0 +1,15 @@
+{
+  "original_archives": [
+    {
+      "file": "Maylis Foundation(2).zip",
+      "sha256": "9c49e7c08eb522d2e37a0c214c24597fe220652532d093240a429121c47ce71d"
+    },
+    {
+      "file": "Maylis Foundation(1).zip",
+      "sha256": "9c49e7c08eb522d2e37a0c214c24597fe220652532d093240a429121c47ce71d"
+    }
+  ],
+  "original_extracted_files_checked": 114,
+  "original_extracted_files_changed": [],
+  "original_migrations_match": true
+}

@@ -1,0 +1,13 @@
+# External production / staging verification gates
+
+Local tests and the source package do not authorize or prove a production rollout. Complete these checks before release.
+
+- [ ] **Native concurrency:** execute `TEST_DATABASE_URL='<new empty disposable PostgreSQL URL>' ALLOW_DISPOSABLE_DATABASE=yes npm run test:db`. Confirm both two-connection cases: concurrent spending cannot overdraw, and simultaneous identical requests create one effect. The authored CI native-postgres job uses PostgreSQL 17; it has not been run remotely here.
+- [ ] **Populated staging upgrade:** restore a real backup, run `supabase/operations/preflight.sql`, resolve violations against evidence, apply both forward migrations and independently reconcile all account/period balances. Review inferred opening dates. Test backup restoration before production changes.
+- [ ] **Trusted member activation:** independently verify prior purchases/provisioning. Existing active flags become pending because they were user-editable. Confirm controlled activation/revocation and a working support contact. No automatic purchase verification exists.
+- [ ] **Real Supabase Auth/PostgREST:** validate hosted RLS/grants, exposed schemas, anon/member/service-role behavior, direct DML denial, foreign IDs, inactive/pending/missing-profile API denial, session refresh, signup/confirmation, reset email redirects/expiry and global sign-out. Local Auth/HTTP fixtures do not test GoTrue or provider mail delivery.
+- [ ] **Deployment/runtime/security:** deploy the Cloudflare-targeted bundle to staging with public config; verify actual worker routes, redirects, environment isolation, no-store/security headers, HTTPS/HSTS and nonce-based script CSP. Confirm that production telemetry does not capture tokens, URLs with credentials or financial payloads. Baseline CSP alone is not strict script protection.
+- [ ] **Operational ownership and scale:** define backup/restore objectives, monitoring/support ownership, and audit/idempotency retention. Load-test realistic history, especially full-dataset substring search and historical balance validation. Preserve replay receipts unless an explicit safe expiration contract replaces them.
+- [ ] **Physical device/accessibility:** test iOS Safari/Android keyboards, Safari/Firefox, mobile back navigation, offline/slow reconnection, zoom, screen readers and contrast. Chromium mobile widths and keyboard-focus checks passed locally; those are a narrower verification scope.
+
+Do not reopen production on the old insecure write APIs as a rollback strategy. Use the documented maintenance/forward-correction or verified-backup procedure.

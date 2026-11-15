@@ -1,0 +1,470 @@
+[
+  {
+    "id": "SEC-01",
+    "original_severity": "P1",
+    "original_problem": "Users can grant or restore their own application access",
+    "fix": "Registration and profile recovery start pending. Revoke profile INSERT/UPDATE/DELETE for all API roles; safe save_profile only edits name/onboarding. Only service_role can execute provision_access; transitions require a unique evidence reference and are audited. Ignore access fields in signup metadata. Existing active flags are recorded and demoted to pending.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/lib/profile.ts",
+      "src/routes/app.tsx"
+    ],
+    "tests": "database.mjs: default pending, denied profile escalation/delete/recreate/provisioning; database-permissions.mjs: grant matrix and trusted replay/profile recovery; database-upgrade.mjs: legacy re-provisioning.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Old active flags are not trustworthy proof of purchase. Independently verify members before reactivation; keep trusted credentials outside the app."
+  },
+  {
+    "id": "SEC-02",
+    "original_severity": "P1",
+    "original_problem": "Inactive, pending and missing-profile users retain financial API access",
+    "fix": "Every financial SELECT policy requires owned rows AND active membership. Public read RPCs reject inactive/pending/missing profiles; every write locks and checks the member. A missing profile is a recoverable access state, never implicit authorization.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/routes/app.tsx"
+    ],
+    "tests": "database.mjs and database-reads.mjs: inactive/pending/missing-profile reads and writes; browser: pending and missing-profile recovery.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "SEC-03",
+    "original_severity": "P1",
+    "original_problem": "Cross-user account references are accepted in ledger rows",
+    "fix": "Composite owner/account foreign keys cover transactions, both transfer endpoints and corrections. Row triggers validate ownership; RPCs validate each supplied account; definer joins bind both account and member IDs. Preflight blocks cross-owner legacy rows atomically.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "supabase/operations/preflight.sql"
+    ],
+    "tests": "database.mjs: both transfer endpoints and transaction foreign accounts; database-permissions.mjs: owner-level imports also rejected; database-upgrade.mjs: legacy poison row retained after rollback.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "SEC-04",
+    "original_severity": "P1",
+    "original_problem": "Dashboard RPC leaks another user\u2019s private category name",
+    "fix": "RPC and row trigger allow only global or same-member categories of the matching type. Dashboard and ledger joins explicitly include category ownership. Preflight rejects old cross-user/category-type mismatches instead of exposing their names.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql"
+    ],
+    "tests": "database.mjs: cross-user category rejection; database-reads.mjs: private name excluded; database-upgrade.mjs: foreign category evidence preserved on failure.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "FIN-01",
+    "original_severity": "P1",
+    "original_problem": "Direct ledger writes bypass balance validation",
+    "fix": "Revoke direct financial DML and remove six old write RPCs. mutate_entry is the protected entry-write boundary; account/category changes have dedicated guarded RPCs. RLS-protected reads remain available to active members.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/lib/finance.ts"
+    ],
+    "tests": "database.mjs: direct mutation attempts rejected; database-permissions.mjs: INSERT/UPDATE/DELETE/TRUNCATE privilege matrix for anon/authenticated/service_role and old RPC absence.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "FIN-02",
+    "original_severity": "P1",
+    "original_problem": "Deleting an account can cascade away necessary financial history",
+    "fix": "Change account relationship deletion to RESTRICT. Persist history_locked after first activity; manage_account rejects deleting any history-bearing account. UI offers archive/restore; unused deletion has explicit wealth-impact confirmation. Preserve mutation before/after audit records.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/routes/app.accounts.index.tsx",
+      "src/components/account-dialog.tsx"
+    ],
+    "tests": "database.mjs: transferred/spent history prevents deletion; unused deletion allowed; browser: archive/restore keeps total wealth.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Unused-account removal also removes its opening contribution, explicitly confirmed in the UI. Auth-user erasure/admin maintenance remains a separate trusted operation with backup/retention duties."
+  },
+  {
+    "id": "FIN-03",
+    "original_severity": "P1",
+    "original_problem": "Editing opening balances can invalidate current and historical money",
+    "fix": "Lock opening balance/date/type after first activity, even after later entry deletion. Add immutable signed dated balance_adjustments with a required reason. Reverse a mistaken correction with another correction; record every change in the private audit trail.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/components/account-dialog.tsx",
+      "src/components/correction-dialog.tsx",
+      "src/routes/app.accounts.$accountId.tsx"
+    ],
+    "tests": "database.mjs and database-permissions.mjs: opening/type lock, negative correction rejection, reversal and permanent history lock; browser: correction changes balance without rewriting the opening.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Inferred legacy opening dates require evidence review before rollout. A correction changes money from its date; it is not an opening-date rewrite."
+  },
+  {
+    "id": "FIN-04",
+    "original_severity": "P1",
+    "original_problem": "Concurrent aggregate checks have no serialization protection",
+    "fix": "All financial/account/category writers acquire the same member profile row lock before reading state, using VOLATILE PL/pgSQL and subsequent READ COMMITTED statements. Validate the entire affected daily balance timeline in the same transaction. Provisioning uses the same row lock. Explicitly reject non-READ-COMMITTED caller isolation modes so fixed transaction snapshots cannot bypass post-lock validation.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "tests/database-concurrency.mjs",
+      ".github/workflows/verify.yml"
+    ],
+    "tests": "Local single-session rollback/historical-overdraft cases pass. Two real pg Client sessions are authored for concurrent 80+80 spending from 100; exactly one must commit.",
+    "status": "Implemented; NEEDS RUNTIME VERIFICATION on native multi-session PostgreSQL",
+    "dependency": "PGlite has a single backend and cannot prove contention behavior. The native-postgres CI/staging gate must pass before release. Keep this locking boundary for future writers."
+  },
+  {
+    "id": "FIN-05",
+    "original_severity": "P1",
+    "original_problem": "Archived accounts make dashboard scope mathematically inconsistent",
+    "fix": "Use all owned accounts for current wealth, period endpoints, financial flows, charts and fees. Active/archived only controls new-entry selection. Account totals and dashboard use the same financial scope.",
+    "files": [
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/lib/finance.ts",
+      "src/routes/app.index.tsx",
+      "src/routes/app.accounts.index.tsx"
+    ],
+    "tests": "database-reads.mjs: one and then all accounts archived, transfer fees retained, endpoints reconcile; browser archive/restore preserves wealth.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "FIN-06",
+    "original_severity": "P1",
+    "original_problem": "Reconciliation is hardcoded rather than independently verified",
+    "fix": "Compute starting/ending/current balances independently from the movement stream and flows independently from base tables. Return an actual reconciliation gap; validate response inputs and gap on the client. Display a nonzero disagreement explicitly.",
+    "files": [
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/lib/contracts.ts",
+      "src/lib/dashboard.ts",
+      "src/routes/app.index.tsx"
+    ],
+    "tests": "database-reads.mjs: a deliberately broken endpoint view produces a nonzero gap; state.test.ts retains disagreement and rejects inconsistent responses; browser renders successful SQL reconciliation.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Internal reconciliation does not establish that a user recorded every bank transaction. Statement reconciliation still requires accurate manual inputs."
+  },
+  {
+    "id": "FIN-07",
+    "original_severity": "P1",
+    "original_problem": "Future-dated entries are counted as money available now",
+    "fix": "Prohibit future booked transactions/transfers/corrections/openings at the database boundary. Current and historical reads use effective-date cutoffs. UI and SQL use Asia/Jakarta; future planning is explicitly outside release scope.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/lib/money.ts",
+      "src/lib/dashboard.ts",
+      "src/components/entry-dialog.tsx"
+    ],
+    "tests": "database.mjs: future booking rejected; database-upgrade.mjs: existing future rows block upgrade; money.test.ts: UTC/Jakarta day boundary.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "FIN-08",
+    "original_severity": "P2",
+    "original_problem": "Opening balances have no effective date",
+    "fix": "Add opening_date and opening_date_assumed. Historical endpoints exclude openings not yet effective. Period openings are separate additions, not income. Legacy dates are inferred conservatively and visibly flagged.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/components/account-dialog.tsx",
+      "src/routes/app.accounts.$accountId.tsx"
+    ],
+    "tests": "database-reads.mjs: no pre-opening wealth and explicit opening additions; database-upgrade.mjs: inferred-date and history flags retained.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Legacy creation dates cannot establish the real opening date. Review flagged accounts; the migration makes this limitation visible rather than fabricating certainty."
+  },
+  {
+    "id": "FIN-09",
+    "original_severity": "P2",
+    "original_problem": "Retried create requests are not idempotent",
+    "fix": "Require member-scoped UUID request IDs for entry/account creation. Persist operation, payload and result atomically with the mutation; replay returns the same result, changed payload rejects, and receipts survive deletion. Dialog request IDs survive retries while open.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/lib/finance.ts",
+      "src/components/entry-dialog.tsx",
+      "src/components/account-dialog.tsx",
+      "src/components/correction-dialog.tsx"
+    ],
+    "tests": "database.mjs: same request, changed payload and replay after delete; database-concurrency.mjs: simultaneous identical requests authored.",
+    "status": "Implemented; sequential replay PASS; native concurrent replay is an external gate",
+    "dependency": "Do not expire idempotency receipts casually. A deliberately reopened/new dialog has a new key; idempotency is not fuzzy duplicate detection."
+  },
+  {
+    "id": "FIN-10",
+    "original_severity": "P2",
+    "original_problem": "Numeric NaN passes database validation",
+    "fix": "Validate unconstrained numeric RPC inputs for finite values, supported range and exact cent precision before NUMERIC column coercion. Add finite/range constraints, preflight legacy NaN, and strict client response checks.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/lib/money.ts",
+      "src/lib/contracts.ts"
+    ],
+    "tests": "database.mjs: NaN, infinities, negative/zero, oversized and third-decimal inputs; database-upgrade.mjs: legacy NaN rollback; money/hardening/state tests: invalid responses and serialization.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "FIN-11",
+    "original_severity": "P1",
+    "original_problem": "Currency input silently changes decimal and signed amounts",
+    "fix": "Replace digit stripping with raw decimal input and explicit validation. Accept one decimal dot/comma, reject currency/group separators and unsupported signs; submit canonical two-decimal strings. Display preserves cents. Perform display additions in integer cents.",
+    "files": [
+      "src/components/currency-input.tsx",
+      "src/lib/money.ts",
+      "src/lib/finance.ts",
+      "src/components/entry-dialog.tsx"
+    ],
+    "tests": "money.test.ts and hardening.test.ts: decimal parsing/round-trip and binary sum; browser: 125.50 income updates wealth by exactly 125.50 and -500 remains visible/invalid.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "FIN-12",
+    "original_severity": "P2",
+    "original_problem": "Database rules do not match active-account and category UI rules",
+    "fix": "Require owned active accounts for create/edit; reject mismatched category types and require a category for income/expense. Restore archived accounts before adding/editing entries. All listed account types share the same explicit rules.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "src/components/entry-dialog.tsx",
+      "src/lib/finance.ts"
+    ],
+    "tests": "database.mjs: archived endpoint rejected, restore succeeds, income category on expense and absent required category rejected; browser archive/restore.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "APP-01",
+    "original_severity": "P1",
+    "original_problem": "Successful financial mutations leave the dashboard stale",
+    "fix": "Centralize awaited invalidation of accounts, recent ledger, infinite history and all dashboard periods. Complete refresh before success feedback; if a committed save cannot refresh, show a saved-but-refresh warning. Query errors replace misleading current values.",
+    "files": [
+      "src/lib/cache.ts",
+      "src/lib/finance.ts",
+      "src/components/entry-dialog.tsx",
+      "src/components/account-dialog.tsx",
+      "src/components/transaction-detail-dialog.tsx",
+      "src/components/correction-dialog.tsx"
+    ],
+    "tests": "state.test.ts: all relevant query roots/periods invalidated; browser: successful decimal entry causes a new dashboard request and updated money.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "APP-02",
+    "original_severity": "P2",
+    "original_problem": "Valid transfer edits are blocked by the create-time balance check",
+    "fix": "For editing previews, reverse the entry\u2019s previous effect on the selected source before checking the proposed transfer. SQL updates the existing record and validates all affected accounts/dates within its lock/transaction.",
+    "files": [
+      "src/components/entry-dialog.tsx",
+      "src/lib/finance.ts",
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql"
+    ],
+    "tests": "database.mjs: unchanged/reduced transfer edit and rollback of unsafe deletion; browser: edit note on an 8,000,000 transfer after source has already been debited.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "APP-03",
+    "original_severity": "P2",
+    "original_problem": "Read failures appear as zero money, empty history or endless loading",
+    "fix": "Separate loading, empty, error, refreshing and success. Use typed response contracts and explicit retry cards; unknown/invalid money formats as Unavailable, never Rp0. Missing profiles have recovery actions instead of a perpetual loader.",
+    "files": [
+      "src/components/query-state.tsx",
+      "src/lib/contracts.ts",
+      "src/lib/money.ts",
+      "src/routes/app.tsx",
+      "src/routes/app.index.tsx",
+      "src/routes/app.accounts.index.tsx",
+      "src/routes/app.transactions.tsx"
+    ],
+    "tests": "state/money tests reject malformed responses; browser: missing profile, dashboard error/retry, account read failure/retry and empty-state action.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "APP-04",
+    "original_severity": "P2",
+    "original_problem": "Session changes do not consistently clear private caches and defaults",
+    "fix": "Scope query keys to user IDs; clear/cancel private caches and session entry preferences on identity transitions. Guard initial session restoration against newer auth events/unmounts; keep router invalidation out of the synchronous Supabase Auth callback.",
+    "files": [
+      "src/lib/auth.tsx",
+      "src/lib/auth-state.ts",
+      "src/lib/cache.ts",
+      "src/lib/profile.ts",
+      "src/lib/finance.ts"
+    ],
+    "tests": "state.test.ts: cache identity isolation and auth revision guard; browser: sign-out removes private screens and subsequent login flow recovers.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Hosted token refresh, cross-tab behavior and real email sessions still require Supabase staging verification; local Auth responses are synthetic."
+  },
+  {
+    "id": "APP-05",
+    "original_severity": "P2",
+    "original_problem": "History search and paging do not cover complete history",
+    "fix": "Replace fetch-then-filter history with server-side search/filters and tuple cursor pagination, limiting after filters. Add stable cursor indexes and a load-more journey on activity and account detail. Returning to an unfiltered query preserves already loaded pages.",
+    "files": [
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/lib/finance.ts",
+      "src/routes/app.transactions.tsx",
+      "src/routes/app.accounts.$accountId.tsx"
+    ],
+    "tests": "database-reads.mjs: 59 rows across seven-row pages, tie ordering, unique IDs and search beyond first page; browser: 36 rows paginated and an older exact search.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "APP-06",
+    "original_severity": "P2",
+    "original_problem": "Hide amounts leaves visible financial amounts elsewhere on the dashboard",
+    "fix": "Use one per-member privacy provider and Money renderer across balances, history, fees, detail and reconciliation. Hide notes and charts in promised display scope. Clearly disclose that entry/edit values remain visible and privacy mode is not encryption or authorization.",
+    "files": [
+      "src/lib/privacy.tsx",
+      "src/components/ledger-list.tsx",
+      "src/components/transaction-detail-dialog.tsx",
+      "src/routes/app.index.tsx",
+      "src/routes/app.settings.tsx"
+    ],
+    "tests": "browser: privacy across overview/accounts/history, no Rp-digit amounts in main content; screenshot privacy-mode.png.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "APP-07",
+    "original_severity": "P3",
+    "original_problem": "Onboarding and product journeys remain incomplete",
+    "fix": "Complete real first-account onboarding, pending/inactive/missing-profile support, editable profile, password reset action, account archive/restore and empty states. Remove budget from primary navigation and retain an honest deferred route. No fake payment verification.",
+    "files": [
+      "src/routes/app.onboarding.tsx",
+      "src/routes/app.settings.tsx",
+      "src/routes/app.tsx",
+      "src/routes/app.budget.tsx",
+      "src/components/app-shell.tsx"
+    ],
+    "tests": "browser: onboarding creates account and completes profile, account lifecycle, settings save, expired reset journey and working empty-state CTA.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Configure a support contact and a trusted member-provisioning process before launch. Budget planning and automatic purchase verification remain deferred."
+  },
+  {
+    "id": "APP-08",
+    "original_severity": "P2",
+    "original_problem": "Changing account type retroactively reclassifies cash movements",
+    "fix": "Keep account type immutable after first financial activity, with permanent history lock. Derive withdrawal/deposit flavor centrally from this stable classification and return it with ledger rows.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/components/account-dialog.tsx",
+      "src/lib/finance.ts"
+    ],
+    "tests": "database-reads.mjs: attempted type rewrite fails and cash-out/withdrawal classification stays stable.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "TECH-01",
+    "original_severity": "P2",
+    "original_problem": "Money logic has several independent implementations and weak response validation",
+    "fix": "Consolidate SQL movements and protected writers; eliminate client ledger merging and fabricated dashboard endpoints. Add strict Zod read contracts, generated table/view types from replayed schema, typed RPC signatures and shared money/cache modules.",
+    "files": [
+      "supabase/migrations/20260918000000_secure_financial_boundary.sql",
+      "supabase/migrations/20260918010000_reconciled_reads.sql",
+      "src/lib/contracts.ts",
+      "src/lib/money.ts",
+      "src/lib/finance.ts",
+      "scripts/generate-types.mjs",
+      "src/integrations/supabase/types.ts"
+    ],
+    "tests": "TypeScript compilation; schema replay; financial and mapper regressions. The frontend entry effect remains a tested preview/reversal helper, never an authoritative authorization path.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Generated RPC signatures are maintained in the generator and must change with API changes. Regenerate/format types and run the suite after schema changes."
+  },
+  {
+    "id": "TECH-02",
+    "original_severity": "P3",
+    "original_problem": "The configured lint command fails",
+    "fix": "Format the source and tests; fix the remaining prefer-const error; exclude generated/build/test-output directories from lint. Typecheck now covers browser tests and Playwright config too.",
+    "files": [
+      "eslint.config.js",
+      "tsconfig.json",
+      ".prettierignore",
+      "src/integrations/supabase/previewAuthStorage.ts",
+      "src/**",
+      "tests/**"
+    ],
+    "tests": "npm run lint exits 0 with 0 errors and 13 Fast Refresh warnings; npm run typecheck exits 0.",
+    "status": "Implemented; lint PASS with 13 non-blocking development warnings",
+    "dependency": "Mixed component/helper exports in existing primitives and auth/privacy still cause Fast Refresh warnings. They do not justify a broad runtime refactor in this remediation."
+  },
+  {
+    "id": "TECH-03",
+    "original_severity": "P2",
+    "original_problem": "Locked tooling dependencies match published security advisories",
+    "fix": "Refresh dependencies and commit the resulting Bun lock. Version-scoped overrides select patched brace-expansion 1.1.18/5.0.9, js-yaml 4.3.2 and nanoid 3.3.18 without forcing incompatible major dependencies.",
+    "files": [
+      "package.json",
+      "bun.lock"
+    ],
+    "tests": "bun install --frozen-lockfile --ignore-scripts succeeds; bun audit --json returns {} with exit 0.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "An advisory scan is point-in-time, not proof of absence of vulnerabilities. Re-run on release and monitor upstream Start/Nitro/toolchain updates; Nitro remains the existing beta target."
+  },
+  {
+    "id": "TECH-04",
+    "original_severity": "P2",
+    "original_problem": "No project tests or CI release gates are packaged",
+    "fix": "Add executable local SQL security/financial/upgrade tests, real two-session native test code, money/state/security unit tests, SQL-backed browser journeys and a two-job CI workflow with ephemeral native PostgreSQL.",
+    "files": [
+      "tests/**",
+      "playwright.config.ts",
+      ".github/workflows/verify.yml",
+      "package.json"
+    ],
+    "tests": "Local counts and exact outcomes are in VERIFICATION_REPORT.md. Native concurrency and execution of the newly authored CI workflow remain external gates.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "Deploy the two forward migrations and matching frontend together after the staging gates."
+  },
+  {
+    "id": "ENV-01",
+    "original_severity": "P2",
+    "original_problem": "Packaged environment file could capture future server secrets",
+    "fix": "Remove packaged .env from the remediated copy, add ignore rules and a public-only .env.example; replace hosted project identifier in local Supabase config. Reject secret/service-role keys in browser configuration, including legacy JWT roles. Add a framework server-only marker to the unused trusted admin client.",
+    "files": [
+      ".env.example",
+      ".gitignore",
+      "supabase/config.toml",
+      "src/lib/browser-config.ts",
+      "src/integrations/supabase/client.ts",
+      "src/integrations/supabase/client.server.ts"
+    ],
+    "tests": "hardening.test.ts rejects new secret and legacy service-role keys; packaging scan checks no environment file, privileged token/private key or dependencies in final source.",
+    "status": "Implemented; local regression PASS",
+    "dependency": "A build-time browser key guard cannot make an already bundled secret safe. Operator configuration must never set VITE_* to privileged values. Original archive remains unchanged."
+  },
+  {
+    "id": "RUN-01",
+    "original_severity": "P1",
+    "original_problem": "Hosted database and Auth configuration are not established by the ZIP",
+    "fix": "Provide the full schema, negative security regressions, operator preflight, manual trusted provisioning and explicit staging gates. No hosted project is modified or asserted safe by these local results.",
+    "files": [
+      "docs/DEPLOYMENT_RUNBOOK.md",
+      "EXTERNAL_VERIFICATION_GATES.md",
+      "tests/**"
+    ],
+    "tests": "Local SQL role/claim fixtures pass. Real Auth, grants, PostgREST and existing-data validation were not executed.",
+    "status": "NEEDS RUNTIME VERIFICATION \u2014 remains a production release gate",
+    "dependency": "Use an isolated hosted staging copy with real API keys/users and a reconciled catalog; do not treat local mock Auth as GoTrue verification."
+  },
+  {
+    "id": "RUN-02",
+    "original_severity": "P2",
+    "original_problem": "Production runtime, headers and operational recovery remain unverified",
+    "fix": "Keep the Cloudflare-targeted Start/Nitro build, add baseline response headers/no-store, redact application error logging, remove the global raw-error capture/console wrapper, and document deployment/backups/strict CSP requirements.",
+    "files": [
+      "src/server.ts",
+      "src/start.ts",
+      "src/lib/http-security.ts",
+      "docs/DEPLOYMENT_RUNBOOK.md",
+      ".github/workflows/verify.yml"
+    ],
+    "tests": "Production bundle and header/log unit tests pass locally. Hosted worker behavior, actual headers, CSP/HTTPS, monitoring and restore drills are not established by local build.",
+    "status": "Partially implemented; NEEDS RUNTIME VERIFICATION before production",
+    "dependency": "Baseline CSP covers embedding/base/object restrictions only. A nonce-aware strict script policy, HSTS and provider telemetry/backup controls must be validated at the host."
+  }
+]

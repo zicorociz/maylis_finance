@@ -1,0 +1,2 @@
+# Local project identifier. Link a staging project explicitly before deployment.
+project_id = "maylis-finance-local"
