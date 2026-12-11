@@ -454,6 +454,22 @@ for (const isolation of ["REPEATABLE READ", "SERIALIZABLE"])
       /read committed isolation/,
     );
   });
+const { feeTests } = await import("./database-fees.mjs");
+await feeTests({
+  test,
+  fixture,
+  q,
+  scalar,
+  role,
+  owner,
+  account,
+  entry,
+  tx,
+  tr,
+  balance,
+  rejects,
+  today,
+});
 const { permissionTests } = await import("./database-permissions.mjs");
 await permissionTests({
   test,

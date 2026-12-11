@@ -96,5 +96,29 @@ export async function concurrencyTests({ Client, url, db, fixture, owner, today,
       }
     },
   );
+  await run("FEE-10 native simultaneous app opens book a monthly fee once", async () => {
+    const { f, a, b } = await setup();
+    try {
+      const s = await a.query("select public.manage_fee_schedule('create',$1,null,$2) id", [
+        JSON.stringify({ accountId: f.a, amount: 10, dayOfMonth: 1, startThisMonth: true }),
+        randomUUID(),
+      ]);
+      const first = await a.query("select public.post_due_fees() r");
+      const second = b.query("select public.post_due_fees() r");
+      await a.query("COMMIT");
+      const r = await second;
+      await b.query("COMMIT");
+      assert.equal(first.rows[0].r.posted.length, 1);
+      assert.equal(r.rows[0].r.posted.length, 0);
+      const n = await db.query(
+        "select count(*)::int n from public.transactions where schedule_id=$1",
+        [s.rows[0].id],
+      );
+      assert.equal(n.rows[0].n, 1);
+    } finally {
+      await a.end();
+      await b.end();
+    }
+  });
   results.concurrency = "executed on two native PostgreSQL connections";
 }

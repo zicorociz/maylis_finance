@@ -86,6 +86,31 @@ await test("Populated upgrade preserves ledger, marks inferred dates and require
   );
   await f.db.exec("COMMIT");
 });
+await test("Legacy transfer fees gain the 'other' channel without changing any balance", async (f) => {
+  const second = randomUUID(),
+    paid = randomUUID(),
+    free = randomUUID();
+  await f.db.query(
+    "insert into public.accounts(id,user_id,name,type,initial_balance,created_at) values($1,$2,'Legacy wallet','ewallet',100,'2026-01-01')",
+    [second, f.u],
+  );
+  await f.db.query(
+    "insert into public.transfers(id,user_id,from_account_id,to_account_id,amount,fee_amount,transaction_date) values($1,$3,$4,$5,20,5,'2026-02-01'),($2,$3,$4,$5,10,0,'2026-02-02')",
+    [paid, free, f.u, f.a, second],
+  );
+  await upgrade(f.db);
+  assert.equal(
+    await f.scalar("select fee_kind from public.transfers where id=$1", [paid]),
+    "other",
+  );
+  assert.equal(await f.scalar("select fee_kind from public.transfers where id=$1", [free]), null);
+  const sum = async (a) =>
+    Number(
+      await f.scalar("select sum(delta) from public.account_movements where account_id=$1", [a]),
+    );
+  assert.equal(await sum(f.a), 65);
+  assert.equal(await sum(second), 130);
+});
 await test("Cross-user legacy account references stop upgrade without deleting evidence", async (f) => {
   await f.db.query(
     "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'income',20,'2026-02-01')",

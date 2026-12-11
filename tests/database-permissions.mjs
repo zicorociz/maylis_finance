@@ -25,6 +25,8 @@ export async function permissionTests({
         "transactions",
         "transfers",
         "balance_adjustments",
+        "account_fee_schedules",
+        "fee_postings",
       ])
         for (const op of ["INSERT", "UPDATE", "DELETE", "TRUNCATE"])
           assert.equal(
