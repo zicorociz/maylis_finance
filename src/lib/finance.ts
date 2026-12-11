@@ -12,6 +12,7 @@ export type AccountRow = Tables<"accounts">;
 export type TransactionRow = Tables<"transactions">;
 export type TransferRow = Tables<"transfers">;
 export type AccountType = "bank" | "ewallet" | "cash" | "other";
+export type FeeKind = "bi_fast" | "online" | "skn" | "rtgs" | "topup" | "atm" | "qris" | "other";
 export type TransactionType = "income" | "expense" | "interest" | "fee";
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   bank: "Bank",
@@ -182,14 +183,20 @@ export function entryEffectOnAccount(e: LedgerEntry, id: string): number {
   if (e.kind === "adjustment") return e.accountId === id ? e.amount : 0;
   if (e.kind === "transaction") {
     if (e.accountId !== id) return 0;
+    const taxMinor = e.tax ? toMinor(e.tax) : 0;
     return (
       ((e.transactionType === "income" || e.transactionType === "interest" ? 1 : -1) *
         toMinor(e.amount) -
-        toMinor(e.fee)) /
+        toMinor(e.fee) -
+        taxMinor) /
       100
     );
   }
-  if (e.fromAccountId === id) return -(toMinor(e.amount) + toMinor(e.fee)) / 100;
+  if (e.fromAccountId === id) {
+    const feeFromSource = e.feeAccountId ? 0 : toMinor(e.fee);
+    return -(toMinor(e.amount) + feeFromSource) / 100;
+  }
+  if (e.feeAccountId && e.feeAccountId === id) return -toMinor(e.fee) / 100;
   return e.toAccountId === id ? e.amount : 0;
 }
 export function getAccountSummary(a: AccountBalance) {
@@ -267,6 +274,7 @@ export type TransactionInput = {
   categoryId: string | null;
   date: string;
   description: string | null;
+  tax?: number;
 };
 export type TransferInput = {
   fromAccountId: string;
@@ -275,6 +283,8 @@ export type TransferInput = {
   fee: number;
   date: string;
   description: string | null;
+  feeKind?: FeeKind | null;
+  feeAccountId?: string | null;
 };
 async function mutate(
   kind: string,
@@ -292,6 +302,13 @@ async function mutate(
         ...input,
         amount: decimalAmount(input.amount),
         fee: "fee" in input ? decimalAmount(input.fee) : "0.00",
+        ...("tax" in input && input.tax != null && input.tax !== 0
+          ? { tax: decimalAmount(input.tax) }
+          : {}),
+        ...("feeKind" in input && input.feeKind != null ? { feeKind: input.feeKind } : {}),
+        ...("feeAccountId" in input && input.feeAccountId != null
+          ? { feeAccountId: input.feeAccountId }
+          : {}),
       }
     : {};
   const { data, error } = await supabase.rpc("mutate_entry", {
@@ -375,4 +392,91 @@ export function writeEntryPrefs(userId: string | undefined, patch: EntryPrefs) {
   } catch {
     /* no persistence required */
   }
+}
+
+export type FeeItem = {
+  scheduleId: string;
+  accountId: string;
+  accountName: string;
+  label: string;
+  period: string;
+  date: string;
+  amount: string;
+  transactionId: string | null;
+};
+export type FeeAttentionItem = FeeItem & { reason: string; message: string };
+
+export async function postDueFees(): Promise<{
+  posted: FeeItem[];
+  waived: FeeItem[];
+  needs_attention: FeeAttentionItem[];
+}> {
+  const { data, error } = await supabase.rpc("post_due_fees");
+  if (error) throw error;
+  return (
+    (data as { posted: FeeItem[]; waived: FeeItem[]; needs_attention: FeeAttentionItem[] }) ?? {
+      posted: [],
+      waived: [],
+      needs_attention: [],
+    }
+  );
+}
+
+export async function skipFeePosting(scheduleId: string, period: string): Promise<void> {
+  const { error } = await supabase.rpc("skip_fee_posting", {
+    p_schedule_id: scheduleId,
+    p_period: period,
+  });
+  if (error) throw error;
+}
+
+export type FeeScheduleAction = "create" | "update" | "deactivate";
+
+export async function manageFeeSchedule(
+  action: FeeScheduleAction,
+  payload: {
+    accountId?: string;
+    amount?: number;
+    dayOfMonth?: number;
+    waiveMinBalance?: number | null;
+    label?: string;
+    startThisMonth?: boolean;
+  },
+  id?: string,
+  requestId?: string,
+): Promise<string> {
+  const p: Json = {
+    ...payload,
+    ...(payload.amount !== undefined ? { amount: decimalAmount(payload.amount) } : {}),
+    ...(payload.waiveMinBalance != null
+      ? { waiveMinBalance: decimalAmount(payload.waiveMinBalance) }
+      : {}),
+  };
+  const { data, error } = await supabase.rpc("manage_fee_schedule", {
+    p_action: action,
+    p_payload: p,
+    ...(id ? { p_id: id } : {}),
+    ...(requestId ? { p_request_id: requestId } : {}),
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export function useFeeSchedules(userId: string | undefined, accountId: string | undefined) {
+  return useQuery({
+    queryKey: ["fee-schedules", userId, accountId],
+    enabled: Boolean(userId && accountId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { data, error } = await supabase
+        .from("account_fee_schedules")
+        .select("*")
+        .eq("user_id", userId!)
+        .eq("account_id", accountId!)
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .abortSignal(signal);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 }

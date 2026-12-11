@@ -44,17 +44,21 @@ import {
   updateTransfer,
   useAccounts,
   useCategories,
+  useLedger,
   useRefreshMoney,
   writeEntryPrefs,
   type AccountBalance,
+  type FeeKind,
   type LedgerEntry,
 } from "@/lib/finance";
-
+import { useLanguage } from "@/lib/i18n";
 import { usePrivacy, Money } from "@/lib/privacy";
 import { ErrorState, LoadingState } from "@/components/query-state";
 
 export type EntryMode =
   "expense" | "income" | "transfer" | "withdrawal" | "deposit" | "interest" | "fee";
+
+type QuickAction = { type: "atm" | "topup"; label: string; labelHint: string; icon: typeof Plus };
 
 const PRIMARY: { value: EntryMode; label: string; icon: typeof Plus; hint: string }[] = [
   { value: "income", label: "Income", icon: ArrowDownLeft, hint: "Money coming in" },
@@ -88,6 +92,7 @@ type Props = {
 
 export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Props) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const refresh = useRefreshMoney();
   const accountsQuery = useAccounts(user?.id);
   const { data: accounts } = accountsQuery;
@@ -101,6 +106,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   const active = useMemo(() => (accounts ?? []).filter((a) => a.is_active), [accounts]);
   const cashAccounts = useMemo(() => active.filter((a) => a.type === "cash"), [active]);
   const nonCashAccounts = useMemo(() => active.filter((a) => a.type !== "cash"), [active]);
+  const ewalletAccounts = useMemo(() => active.filter((a) => a.type === "ewallet"), [active]);
 
   const [mode, setMode] = useState<EntryMode | null>(null);
   const [accountId, setAccountId] = useState("");
@@ -108,12 +114,22 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   const [toId, setToId] = useState("");
   const [amount, setAmount] = useState(0);
   const [fee, setFee] = useState(0);
+  const [feeKind, setFeeKind] = useState<FeeKind | null>(null);
+  const [tax, setTax] = useState(0);
   const [categoryId, setCategoryId] = useState<string>("");
   const [date, setDate] = useState(todayISO());
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [newCategory, setNewCategory] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
+
+  const QUICK_ACTIONS: QuickAction[] = useMemo(
+    () => [
+      { type: "atm", label: t("atmWithdrawal"), labelHint: t("atmWithdrawalHint"), icon: Banknote },
+      { type: "topup", label: t("ewalletTopup"), labelHint: t("ewalletTopupHint"), icon: Landmark },
+    ],
+    [t],
+  );
 
   // Reset / hydrate every time the dialog opens.
   useEffect(() => {
@@ -137,6 +153,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       setToId(entry.toAccountId ?? "");
       setAmount(entry.amount);
       setFee(entry.fee);
+      setFeeKind((entry.feeKind as FeeKind | null | undefined) ?? null);
+      setTax(entry.tax ?? 0);
       setCategoryId(entry.categoryId ?? "");
       setDate(entry.date);
       setDescription(entry.description ?? "");
@@ -147,6 +165,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       setToId("");
       setAmount(0);
       setFee(0);
+      setFeeKind(null);
+      setTax(0);
       setCategoryId("");
       setDate(todayISO());
       setDescription("");
@@ -167,8 +187,10 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   const autoCategoryName = mode === "interest" ? "Interest" : mode === "fee" ? "Bank Fee" : null;
 
   // Pick sensible defaults as soon as a mode is chosen.
-  function pickMode(next: EntryMode) {
+  function pickMode(next: EntryMode, opts?: { feeKind?: FeeKind | null; toId?: string }) {
     setMode(next);
+    setFeeKind(opts?.feeKind ?? null);
+    setTax(0);
     const prefs = readEntryPrefs(user?.id);
     if (next === "withdrawal") {
       setFromId(nonCashAccounts[0]?.account_id ?? "");
@@ -182,7 +204,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
         active[0]?.account_id ??
         "";
       setFromId(first);
-      setToId(active.find((a) => a.account_id !== first)?.account_id ?? "");
+      const defaultTo = opts?.toId ?? active.find((a) => a.account_id !== first)?.account_id ?? "";
+      setToId(defaultTo);
     } else {
       setAccountId(
         active.find((a) => a.account_id === (defaultAccountId ?? prefs.lastAccountId))
@@ -192,6 +215,15 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       );
       if (next === "expense") setCategoryId(prefs.lastExpenseCategoryId ?? "");
       if (next === "income") setCategoryId(prefs.lastIncomeCategoryId ?? "");
+    }
+  }
+
+  function pickQuick(type: "atm" | "topup") {
+    if (type === "atm") {
+      pickMode("withdrawal", { feeKind: "atm" });
+    } else {
+      const ewallet = ewalletAccounts[0]?.account_id ?? undefined;
+      pickMode("transfer", { feeKind: "topup", ...(ewallet ? { toId: ewallet } : {}) });
     }
   }
 
@@ -213,6 +245,17 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   }
 
   const isMovement = mode ? MOVEMENT.includes(mode) : false;
+
+  // Double-fee check: warn when recording a 'fee' transaction if a transfer fee already exists that day
+  const feeCheckLedger = useLedger(mode === "fee" && accountId && date ? user?.id : undefined, {
+    accountId,
+    from: date,
+    to: date,
+    type: "transfer",
+    limit: 10,
+  });
+  const hasFeeOnSameDay = feeCheckLedger.data?.some((e) => e.fee > 0) ?? false;
+
   const sourceBalance = isMovement
     ? getAccountBalance(accounts, fromId)
     : getAccountBalance(accounts, accountId);
@@ -275,6 +318,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
           fee,
           date,
           description: description.trim() || null,
+          feeKind: fee > 0 ? feeKind : null,
         };
         if (entry) await updateTransfer(entry.id, payload);
         else await createTransfer(payload, requestId.current);
@@ -293,6 +337,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
           categoryId: resolvedCategory,
           date,
           description: description.trim() || null,
+          ...(mode === "interest" && tax > 0 ? { tax } : {}),
         };
         if (entry) await updateTransaction(entry.id, payload);
         else await createTransaction(payload, requestId.current);
@@ -383,7 +428,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 </button>
               ))}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               {SECONDARY.map((item) => (
                 <button
                   key={item.value}
@@ -395,6 +440,20 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{item.label}</span>
                     <span className="block text-xs text-muted-foreground">{item.hint}</span>
+                  </span>
+                </button>
+              ))}
+              {QUICK_ACTIONS.map((qa) => (
+                <button
+                  key={qa.type}
+                  type="button"
+                  onClick={() => pickQuick(qa.type)}
+                  className="flex items-center gap-3 rounded-xl border border-dashed border-border p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <qa.icon className="size-4 text-muted-foreground" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{qa.label}</span>
+                    <span className="block text-xs text-muted-foreground">{qa.labelHint}</span>
                   </span>
                 </button>
               ))}
@@ -545,6 +604,62 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                       : "Additional fee"}
                 </Label>
                 <CurrencyInput id="entry-fee" value={fee} onValueChange={setFee} />
+                {isMovement && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {(mode === "withdrawal"
+                      ? [
+                          { kind: null as FeeKind | null, amount: 0, label: t("feePresetFree") },
+                          { kind: "atm" as FeeKind, amount: 7500, label: "ATM Rp7.500" },
+                          {
+                            kind: "other" as FeeKind,
+                            amount: null as number | null,
+                            label: t("feePresetOther"),
+                          },
+                        ]
+                      : [
+                          { kind: null as FeeKind | null, amount: 0, label: t("feePresetFree") },
+                          {
+                            kind: "bi_fast" as FeeKind,
+                            amount: 2500,
+                            label: `${t("feePresetBiFast")} Rp2.500`,
+                          },
+                          {
+                            kind: "online" as FeeKind,
+                            amount: 6500,
+                            label: `${t("feePresetOnline")} Rp6.500`,
+                          },
+                          {
+                            kind: "other" as FeeKind,
+                            amount: null as number | null,
+                            label: t("feePresetOther"),
+                          },
+                        ]
+                    ).map((preset) => {
+                      const isActive =
+                        preset.amount !== null
+                          ? fee === preset.amount && feeKind === preset.kind
+                          : feeKind === preset.kind;
+                      return (
+                        <button
+                          key={preset.kind ?? "free"}
+                          type="button"
+                          onClick={() => {
+                            if (preset.amount !== null) setFee(preset.amount);
+                            setFeeKind(preset.kind);
+                          }}
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                            isActive
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border hover:border-primary/50 hover:bg-muted",
+                          )}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="entry-date">Date</Label>
@@ -559,6 +674,31 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 />
               </div>
             </div>
+
+            {mode === "interest" && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="entry-tax">{t("interestTaxLabel")}</Label>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary underline underline-offset-2"
+                    onClick={() => setTax(Math.round(amount * 0.2 * 100) / 100)}
+                  >
+                    {t("interestTaxPct")}
+                  </button>
+                </div>
+                <CurrencyInput id="entry-tax" value={tax} onValueChange={setTax} />
+              </div>
+            )}
+
+            {mode === "fee" && hasFeeOnSameDay && (
+              <p
+                role="alert"
+                className="rounded-xl bg-amber-50 p-3 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
+              >
+                {t("doubleFeeWarning")}
+              </p>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="entry-desc">Note</Label>
@@ -605,12 +745,15 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 <dl className="space-y-1">
                   <Row label="Account" value={nameOf(accountId)} />
                   <Row label="Amount" value={formatIDR(amount)} />
+                  {mode === "interest" && tax > 0 && (
+                    <Row label={t("interestTaxLabel")} value={`−${formatIDR(tax)}`} />
+                  )}
                   <Row label="Fee" value={formatIDR(fee)} />
                   <Row
-                    label="Total money impact"
+                    label={mode === "interest" && tax > 0 ? t("netReceived") : "Total money impact"}
                     value={
                       mode === "income" || mode === "interest"
-                        ? formatSignedIDR(addAmounts(amount, -fee))
+                        ? formatSignedIDR(addAmounts(amount, -fee, -tax))
                         : formatSignedIDR(-addAmounts(amount, fee))
                     }
                     strong

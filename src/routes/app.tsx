@@ -6,6 +6,7 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ import { ErrorState, LoadingState } from "@/components/query-state";
 import { Logo } from "@/components/logo";
 import { Clock3, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { postDueFees, skipFeePosting } from "@/lib/finance";
+import { refreshMoneyQueries } from "@/lib/cache";
 export const Route = createFileRoute("/app")({
   ssr: false,
   beforeLoad: async () => {
@@ -33,6 +36,7 @@ export const Route = createFileRoute("/app")({
 function AppLayout() {
   const navigate = useNavigate();
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const profile = useProfile(auth.user?.id);
   const data = profile.data;
@@ -45,6 +49,39 @@ function AppLayout() {
       void navigate({ to: "/app/onboarding", replace: true });
     if (data.onboarding_completed && onboard) void navigate({ to: "/app", replace: true });
   }, [auth.loading, auth.user, active, data, onboard, navigate]);
+
+  // Post due fees once per session, after onboarding is complete
+  useEffect(() => {
+    if (!active || !data?.onboarding_completed || !auth.user) return;
+    const key = "maylis.fees_v1." + auth.user.id;
+    if (typeof window !== "undefined" && sessionStorage.getItem(key)) return;
+    if (typeof window !== "undefined") sessionStorage.setItem(key, "1");
+    postDueFees()
+      .then((result) => {
+        void refreshMoneyQueries(queryClient);
+        result.posted.forEach((item) => {
+          toast.success(`${item.label} — ${item.accountName}`, {
+            description: `Rp${item.amount} tercatat bulan ini`,
+          });
+        });
+        result.needs_attention.forEach((item) => {
+          toast.warning(`Saldo kurang: ${item.label} — ${item.accountName}`, {
+            description: `Rp${item.amount} belum bisa dipotong`,
+            action: {
+              label: "Bulan ini gratis",
+              onClick: () => {
+                void skipFeePosting(item.scheduleId, item.period).then(() =>
+                  refreshMoneyQueries(queryClient),
+                );
+              },
+            },
+          });
+        });
+      })
+      .catch(() => {
+        // Fee posting errors are non-critical; silently skip
+      });
+  }, [active, data?.onboarding_completed, auth.user, queryClient]);
   async function logout() {
     try {
       await signOut();

@@ -3,6 +3,48 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      account_fee_schedules: {
+        Row: {
+          id: string;
+          user_id: string;
+          account_id: string;
+          label: string;
+          amount: number;
+          day_of_month: number;
+          waive_min_balance: number | null;
+          effective_from: string;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          account_id: string;
+          label: string;
+          amount: number;
+          day_of_month: number;
+          waive_min_balance?: number | null;
+          effective_from: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          account_id?: string;
+          label?: string;
+          amount?: number;
+          day_of_month?: number;
+          waive_min_balance?: number | null;
+          effective_from?: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       accounts: {
         Row: {
           id: string;
@@ -159,6 +201,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      fee_postings: {
+        Row: {
+          schedule_id: string;
+          user_id: string;
+          period: string;
+          status: string;
+          transaction_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          schedule_id: string;
+          user_id: string;
+          period: string;
+          status: string;
+          transaction_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          schedule_id?: string;
+          user_id?: string;
+          period?: string;
+          status?: string;
+          transaction_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;
@@ -208,6 +280,9 @@ export type Database = {
           description: string | null;
           created_at: string;
           updated_at: string;
+          tax_amount: number;
+          schedule_id: string | null;
+          schedule_period: string | null;
         };
         Insert: {
           id?: string;
@@ -221,6 +296,9 @@ export type Database = {
           description?: string | null;
           created_at?: string;
           updated_at?: string;
+          tax_amount?: number;
+          schedule_id?: string | null;
+          schedule_period?: string | null;
         };
         Update: {
           id?: string;
@@ -234,6 +312,9 @@ export type Database = {
           description?: string | null;
           created_at?: string;
           updated_at?: string;
+          tax_amount?: number;
+          schedule_id?: string | null;
+          schedule_period?: string | null;
         };
         Relationships: [];
       };
@@ -249,6 +330,8 @@ export type Database = {
           description: string | null;
           created_at: string;
           updated_at: string;
+          fee_kind: string | null;
+          fee_account_id: string | null;
         };
         Insert: {
           id?: string;
@@ -261,6 +344,8 @@ export type Database = {
           description?: string | null;
           created_at?: string;
           updated_at?: string;
+          fee_kind?: string | null;
+          fee_account_id?: string | null;
         };
         Update: {
           id?: string;
@@ -273,6 +358,8 @@ export type Database = {
           description?: string | null;
           created_at?: string;
           updated_at?: string;
+          fee_kind?: string | null;
+          fee_account_id?: string | null;
         };
         Relationships: [];
       };
@@ -304,6 +391,7 @@ export type Database = {
           opening_date_assumed: boolean | null;
           history_locked: boolean | null;
           adjustment_total: number | null;
+          tax_total: number | null;
         };
         Relationships: [];
       };
@@ -335,6 +423,10 @@ export type Database = {
           from_account_id: string | null;
           to_account_id: string | null;
           search_text: string | null;
+          fee_kind: string | null;
+          fee_account_id: string | null;
+          tax: number | null;
+          schedule_id: string | null;
         };
         Relationships: [];
       };
@@ -381,6 +473,12 @@ export type Database = {
         };
         Returns: Json;
       };
+      manage_fee_schedule: {
+        Args: { p_action: string; p_payload?: Json; p_id?: string; p_request_id?: string };
+        Returns: string;
+      };
+      post_due_fees: { Args: Record<string, never>; Returns: Json };
+      skip_fee_posting: { Args: { p_schedule_id: string; p_period: string }; Returns: undefined };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

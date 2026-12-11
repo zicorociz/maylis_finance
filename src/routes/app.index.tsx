@@ -108,10 +108,7 @@ function Overview() {
         <LanguageToggle />
       </div>
       <div className="page-heading">
-        <PageHeader
-          title={`${t("greetingTitle")} ${firstName}.`}
-          description={t("greetingDesc")}
-        />
+        <PageHeader title={`${t("greetingTitle")} ${firstName}.`} description={t("greetingDesc")} />
         <Button onClick={add}>
           <Plus size={17} />
           {t("addEntry")}
@@ -252,11 +249,7 @@ function Overview() {
               hint={t("incomeHint")}
               positive
             />
-            <Metric
-              label={t("spending")}
-              amount={summary.data.spending}
-              hint={t("spendingHint")}
-            />
+            <Metric label={t("spending")} amount={summary.data.spending} hint={t("spendingHint")} />
             <Metric
               label={t("interest")}
               amount={summary.data.interest}
@@ -270,7 +263,9 @@ function Overview() {
               <div className="section-heading">
                 <div>
                   <p className="eyebrow">{t("everydayPicture")}</p>
-                  <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t("spendingRhythm")}</h2>
+                  <h2 className="mt-1 text-lg font-extrabold tracking-tight">
+                    {t("spendingRhythm")}
+                  </h2>
                 </div>
                 <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
                   {t("byDay")}
@@ -329,9 +324,7 @@ function Overview() {
                   </ResponsiveContainer>
                 </div>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">
-                {t("purchasesOnlyNote")}
-              </p>
+              <p className="mt-3 text-xs text-muted-foreground">{t("purchasesOnlyNote")}</p>
             </section>
             <section className="card-surface p-5 sm:p-6">
               <p className="eyebrow">{t("whereItWent")}</p>
@@ -455,9 +448,7 @@ function Overview() {
                   <AlertTriangle className="text-destructive" size={20} />
                 )}
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t("independentBalancesDesc")}
-              </p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("independentBalancesDesc")}</p>
               <dl className="mt-5 space-y-3 text-sm">
                 <Flow label={t("periodStartingMoney")} value={summary.data.startingMoney} />
                 <Flow label={t("openingBalancesAdded")} value={summary.data.openingAdditions} />
@@ -502,14 +493,29 @@ function Overview() {
                     value={summary.data.feeBreakdown.transactionFees}
                   />
                   <Flow label={t("transferFees")} value={summary.data.feeBreakdown.transferFees} />
+                  {(["bi_fast", "online", "atm", "topup", "other"] as const).map((kind) => {
+                    const val = summary.data.feeByKind?.[kind] ?? 0;
+                    if (!val) return null;
+                    const label = {
+                      bi_fast: t("feeKindBiFast"),
+                      online: t("feeKindOnline"),
+                      atm: t("feeKindAtm"),
+                      topup: t("feeKindTopup"),
+                      other: t("feeKindOther"),
+                    }[kind];
+                    return <Flow key={kind} label={`↳ ${label}`} value={val} />;
+                  })}
+                  {(summary.data.interestTax ?? 0) > 0 && (
+                    <Flow label={t("interestTaxDash")} value={summary.data.interestTax ?? 0} />
+                  )}
                   <Flow label={t("bankToCash")} value={summary.data.cashOut} />
                   <Flow label={t("cashToBank")} value={summary.data.cashIn} />
                 </dl>
-                <h3 className="mt-5 text-xs font-extrabold tracking-tight">{t("interestByAccount")}</h3>
+                <h3 className="mt-5 text-xs font-extrabold tracking-tight">
+                  {t("interestByAccount")}
+                </h3>
                 {summary.data.interestByAccount.length === 0 ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("noInterestPeriod")}
-                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">{t("noInterestPeriod")}</p>
                 ) : (
                   <dl className="mt-3 space-y-3">
                     {summary.data.interestByAccount.map((a) => (
@@ -517,9 +523,7 @@ function Overview() {
                     ))}
                   </dl>
                 )}
-                <p className="mt-4 text-xs text-muted-foreground">
-                  {t("cashMovementsNote")}
-                </p>
+                <p className="mt-4 text-xs text-muted-foreground">{t("cashMovementsNote")}</p>
               </details>
             </section>
           </div>

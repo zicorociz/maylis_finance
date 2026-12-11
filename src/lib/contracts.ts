@@ -42,6 +42,7 @@ export const accountSchema = z.object({
   opening_date_assumed: z.boolean(),
   history_locked: z.boolean(),
   adjustment_total: moneyValue,
+  tax_total: moneyValue.optional().default(0),
 });
 export const categorySchema = z.object({
   id: z.string().uuid(),
@@ -74,6 +75,10 @@ export const ledgerSchema = z.object({
   categoryId: z.string().uuid().nullable().optional(),
   fromAccountId: z.string().uuid().optional(),
   toAccountId: z.string().uuid().optional(),
+  tax: moneyValue.optional().default(0),
+  feeKind: z.string().nullable().optional(),
+  feeAccountId: z.string().uuid().nullable().optional(),
+  scheduleId: z.string().uuid().nullable().optional(),
 });
 export const cursorSchema = z.object({
   date,
@@ -116,6 +121,19 @@ export const dashboardSchema = z.object({
   interest_by_account: z.array(
     z.object({ account_id: z.string().uuid(), name: z.string(), total: moneyValue }),
   ),
+  interest_tax: moneyValue.optional().default(0),
+  fee_by_kind: z
+    .object({
+      bi_fast: moneyValue,
+      online: moneyValue,
+      skn: moneyValue,
+      rtgs: moneyValue,
+      topup: moneyValue,
+      atm: moneyValue,
+      qris: moneyValue,
+      other: moneyValue,
+    })
+    .optional(),
 });
 export type AccountBalance = z.infer<typeof accountSchema>;
 export type CategoryRow = z.infer<typeof categorySchema>;
@@ -155,5 +173,16 @@ export function mapDashboard(data: unknown) {
     spendingByCategory: r.spending_by_category,
     spendingByDay: r.spending_by_day,
     interestByAccount: r.interest_by_account,
+    interestTax: r.interest_tax ?? 0,
+    feeByKind: r.fee_by_kind ?? {
+      bi_fast: 0,
+      online: 0,
+      skn: 0,
+      rtgs: 0,
+      topup: 0,
+      atm: 0,
+      qris: 0,
+      other: 0,
+    },
   };
 }

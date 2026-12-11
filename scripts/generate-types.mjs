@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import fs from "node:fs";
 const db = new PGlite();
 await db.exec(
-  `CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb);CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT null::uuid $$;`,
+  `CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb DEFAULT '{}',email_confirmed_at timestamptz);CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT null::uuid $$;`,
 );
 for (const n of fs.readdirSync("supabase/migrations").sort())
   await db.exec(fs.readFileSync("supabase/migrations/" + n, "utf8"));
@@ -64,6 +64,9 @@ save_profile: {Args:{p_full_name:string;p_complete_onboarding?:boolean};Returns:
 manage_category: {Args:{p_action:string;p_name?:string;p_type?:string;p_id?:string};Returns:string};
 dashboard_summary: {Args:{p_from:string;p_to:string};Returns:Json};
 ledger_page: {Args:{p_limit?:number;p_cursor?:Json;p_account_id?:string;p_type?:string;p_category_id?:string;p_from?:string;p_to?:string;p_search?:string};Returns:Json};
+manage_fee_schedule: {Args:{p_action:string;p_payload?:Json;p_id?:string;p_request_id?:string};Returns:string};
+post_due_fees: {Args:Record<string,never>;Returns:Json};
+skip_fee_posting: {Args:{p_schedule_id:string;p_period:string};Returns:undefined};
 };Enums: Record<string,never>;CompositeTypes: Record<string,never>;
 }};
 export type Tables<T extends keyof (Database['public']['Tables'] & Database['public']['Views'])> = (Database['public']['Tables'] & Database['public']['Views'])[T]['Row'];
@@ -72,4 +75,4 @@ export type TablesUpdate<T extends keyof Database['public']['Tables']> = Databas
 `;
 fs.writeFileSync("src/integrations/supabase/types.ts", text);
 await db.close();
-console.log("Database types generated from seven migrations.");
+console.log("Database types generated from migrations.");

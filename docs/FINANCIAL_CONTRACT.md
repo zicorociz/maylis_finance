@@ -27,11 +27,14 @@ The TypeScript boundary converts valid values to integer cents, performs display
 | Expense | −principal − additional fee | Spending −principal; fee −fee |
 | Interest | +principal − additional fee | Interest +principal; fee −fee |
 | Bank/admin fee entry | −principal − additional fee | Both principal and additional fee are actual fees |
-| Internal transfer | Source −principal −fee; destination +principal | Principal cancels; only fee reduces wealth |
+| Internal transfer | Source −principal −fee (or fee payer account −fee); destination +principal | Principal cancels; only fee reduces wealth |
+| Interest with tax | +principal − fee − tax_amount | Interest +principal; fee −fee; tax_amount −tax |
 | Dated correction | Signed amount | Separate adjustment, never disguised as income/spending |
 | Archive/restore | No monetary effect | Historical and current totals unchanged |
 
-Account rate/admin defaults do not accrue or post automatically. Fees are included once. Category/day spending charts show expense principal only; fee details are separate. `cash_out` means noncash → cash principal, and `cash_in` means cash → noncash principal; neither changes wealth.
+Fee schedules (`account_fee_schedules`) post automatically once per session via `post_due_fees()`. An idempotent `fee_postings(schedule_id, period)` row ensures each calendar month is charged at most once regardless of how many times the app opens. A posted fee is a normal `type='fee'` transaction; deleting it sets its posting to `skipped` so the month is not recharged on the next open. `skip_fee_posting` marks a period skipped/waived without creating or reversing a transaction. The waive check uses the closing balance on the day before the charge date, not an average balance. Fees are included once. Category/day spending charts show expense principal only; fee details are separate. `cash_out` means noncash → cash principal, and `cash_in` means cash → noncash principal; neither changes wealth.
+
+Transfer fees carry an optional channel tag (`fee_kind`: bi_fast, online, skn, rtgs, topup, atm, qris, other) and an optional fee payer account (`fee_account_id`). When `fee_account_id` is set, the fee reduces that account rather than the source; both accounts are checked by `assert_history`. Interest entries carry an optional `tax_amount` (PPh); it reduces the credited principal and is reported separately as `interest_tax` in the dashboard, never as a bank fee.
 
 ## Independent period reconciliation
 
