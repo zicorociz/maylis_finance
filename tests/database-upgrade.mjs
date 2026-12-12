@@ -111,6 +111,61 @@ await test("Legacy transfer fees gain the 'other' channel without changing any b
   assert.equal(await sum(f.a), 65);
   assert.equal(await sum(second), 130);
 });
+await test("Upgraded legacy data starts with empty reconciliations and a working cost report", async (f) => {
+  const wallet = randomUUID();
+  await f.db.query(
+    "insert into public.accounts(id,user_id,name,type,initial_balance,created_at) values($1,$2,'Legacy wallet','ewallet',100,'2026-01-01')",
+    [wallet, f.u],
+  );
+  await f.db.query(
+    "insert into public.transfers(user_id,from_account_id,to_account_id,amount,fee_amount,transaction_date) values($1,$2,$3,20,5,'2026-02-01')",
+    [f.u, f.a, wallet],
+  );
+  await upgrade(f.db);
+  // Members that existed before the Pro migration are grandfathered, with an audit record.
+  assert.equal(await f.scalar("select plan from public.profiles where user_id=$1", [f.u]), "pro");
+  assert.equal(
+    Number(
+      await f.scalar(
+        "select count(*) from private.plan_grants where user_id=$1 and source='grandfather'",
+        [f.u],
+      ),
+    ),
+    1,
+  );
+  assert.equal(Number(await f.scalar("select count(*) from public.account_reconciliations")), 0);
+  assert.equal(Number(await f.scalar("select count(*) from public.balance_adjustments")), 0);
+  await f.db.exec("BEGIN;SET LOCAL ROLE service_role");
+  await f.db.query("select public.provision_access($1,'active','reviewed-member')", [f.u]);
+  await f.db.exec("SET LOCAL ROLE authenticated");
+  await f.db.query("select set_config('request.jwt.claim.sub',$1,true)", [f.u]);
+  const status = (
+    await f.db.query(
+      "select reconciliation_count,last_reconciled_date from public.account_reconciliation_status where account_id=$1",
+      [f.a],
+    )
+  ).rows[0];
+  assert.equal(status.reconciliation_count, 0);
+  assert.equal(status.last_reconciled_date, null);
+  const report = await f.scalar(
+    "select public.fee_leak_report('2026-01-01',public.book_today(),null)",
+  );
+  assert.equal(Number(report.total), 5);
+  assert.equal(report.by_kind[0].kind, "other");
+  const rec = await f.scalar(
+    "select public.reconcile_account($1,public.book_today(),'80.00','dari m-banking',$2,null)",
+    [f.a, randomUUID()],
+  );
+  assert.equal(rec.computedBalance, "75.00");
+  assert.equal(rec.delta, "5.00");
+  assert.equal(
+    Number(
+      await f.scalar("select balance from public.account_balances where account_id=$1", [f.a]),
+    ),
+    80,
+  );
+  await f.db.exec("COMMIT");
+});
 await test("Cross-user legacy account references stop upgrade without deleting evidence", async (f) => {
   await f.db.query(
     "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'income',20,'2026-02-01')",

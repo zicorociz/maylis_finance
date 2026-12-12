@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signInWithEmail, useAuth } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { session, loading } = useAuth();
   const [email, setEmail] = useState("");
@@ -42,24 +44,22 @@ function LoginPage() {
     }));
     setSubmitting(false);
     if (error) {
-      setFormError(
-        "This request could not be completed. Check your details and connection, then try again.",
-      );
+      setFormError(t("authRequestFail"));
       return;
     }
-    toast.success("Welcome back");
+    toast.success(t("loginWelcome"));
     navigate({ to: "/app", replace: true });
   }
 
   return (
     <AuthLayout
-      title="Welcome back"
-      description="Log in to continue tracking your money."
+      title={t("loginTitle")}
+      description={t("loginDesc")}
       footer={
         <>
-          Don't have an account?{" "}
+          {t("loginNoAccount")}{" "}
           <Link to="/register" className="font-bold text-[#111111] hover:underline">
-            Create one
+            {t("loginCreate")}
           </Link>
         </>
       }
@@ -71,7 +71,7 @@ function LoginPage() {
           </p>
         )}
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("authEmail")}</Label>
           <Input
             id="email"
             type="email"
@@ -80,17 +80,17 @@ function LoginPage() {
             disabled={loading}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@email.com"
+            placeholder={t("authEmailPlaceholder")}
           />
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t("authPassword")}</Label>
             <Link
               to="/forgot-password"
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              Forgot password?
+              {t("loginForgot")}
             </Link>
           </div>
           <Input
@@ -104,7 +104,7 @@ function LoginPage() {
           />
         </div>
         <Button type="submit" className="w-full" disabled={submitting || loading}>
-          {submitting ? "Logging in…" : "Log in"}
+          {submitting ? t("loginSubmitting") : t("loginSubmit")}
         </Button>
       </form>
     </AuthLayout>

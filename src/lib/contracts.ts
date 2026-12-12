@@ -122,16 +122,17 @@ export const dashboardSchema = z.object({
     z.object({ account_id: z.string().uuid(), name: z.string(), total: moneyValue }),
   ),
   interest_tax: moneyValue.optional().default(0),
+  // The server lists only the channels that were actually charged; absent channels are zero.
   fee_by_kind: z
     .object({
-      bi_fast: moneyValue,
-      online: moneyValue,
-      skn: moneyValue,
-      rtgs: moneyValue,
-      topup: moneyValue,
-      atm: moneyValue,
-      qris: moneyValue,
-      other: moneyValue,
+      bi_fast: moneyValue.optional().default(0),
+      online: moneyValue.optional().default(0),
+      skn: moneyValue.optional().default(0),
+      rtgs: moneyValue.optional().default(0),
+      topup: moneyValue.optional().default(0),
+      atm: moneyValue.optional().default(0),
+      qris: moneyValue.optional().default(0),
+      other: moneyValue.optional().default(0),
     })
     .optional(),
 });
@@ -186,3 +187,122 @@ export function mapDashboard(data: unknown) {
     },
   };
 }
+
+const uuid = z.string().uuid();
+/** Latest reconciliation per account (account_reconciliation_status view). */
+export const reconciliationStatusSchema = z
+  .object({
+    account_id: uuid,
+    user_id: uuid,
+    last_reconciled_date: date.nullable(),
+    last_reconciled_at: z.string().nullable(),
+    last_statement_balance: moneyValue.nullable(),
+    last_delta: moneyValue.nullable(),
+    reconciliation_count: z.number().int().nonnegative(),
+    balance_drifted: z.boolean(),
+  })
+  .strict();
+export const reconciliationRowSchema = z
+  .object({
+    id: uuid,
+    user_id: uuid,
+    account_id: uuid,
+    reconciled_date: date,
+    statement_balance: moneyValue,
+    computed_balance: moneyValue,
+    delta: moneyValue,
+    adjustment_id: uuid.nullable(),
+    note: z.string().nullable(),
+    created_at: z.string(),
+  })
+  .strict();
+export const reconcileResultSchema = z
+  .object({
+    id: uuid,
+    accountId: uuid,
+    date,
+    statementBalance: moneyValue,
+    computedBalance: moneyValue,
+    delta: moneyValue,
+    adjustmentId: uuid.nullable(),
+  })
+  .strict();
+export type ReconciliationStatus = z.infer<typeof reconciliationStatusSchema>;
+export type ReconciliationRow = z.infer<typeof reconciliationRowSchema>;
+export type ReconcileResult = z.infer<typeof reconcileResultSchema>;
+
+const shareBp = z.number().int().min(0).max(10000);
+export const feeLeakSchema = z
+  .object({
+    from: date,
+    to: date,
+    as_of: date,
+    account_id: uuid.nullable(),
+    total: moneyValue,
+    interest_tax: moneyValue,
+    by_bank: z.array(
+      z
+        .object({
+          bank: z.string(),
+          total: moneyValue,
+          share_bp: shareBp,
+          by_kind: z.record(z.string(), moneyValue),
+          account_ids: z.array(uuid),
+        })
+        .strict(),
+    ),
+    by_kind: z.array(z.object({ kind: z.string(), total: moneyValue, share_bp: shareBp }).strict()),
+    projection: z
+      .object({
+        basis: z.string().regex(/^(average_[1-3]m|month_to_date)$/),
+        months_used: z.number().int().min(0).max(3),
+        monthly: moneyValue,
+        annual: moneyValue,
+      })
+      .strict()
+      .nullable(),
+    locked: z.boolean(),
+  })
+  .strict();
+export type FeeLeakBasis = "average_1m" | "average_2m" | "average_3m" | "month_to_date";
+const sumMinor = (values: number[]) => values.reduce((sum, v) => sum + toMinor(v), 0);
+export function mapFeeLeak(data: unknown) {
+  const r = feeLeakSchema.parse(data);
+  const total = toMinor(r.total);
+  // The Free plan gets the current-month total only; the server says so with locked=true and
+  // sends no breakdown or projection. A locked report that still carries detail is inconsistent.
+  if (r.locked && (r.by_bank.length > 0 || r.by_kind.length > 0 || r.projection !== null))
+    throw new Error("Inconsistent fee report response");
+  if (!r.locked && r.projection === null) throw new Error("Inconsistent fee report response");
+  // Both breakdowns must add up to the total the server reports; a mismatch is an error, never a guess.
+  if (!r.locked && sumMinor(r.by_bank.map((b) => b.total)) !== total)
+    throw new Error("Inconsistent fee report response");
+  if (!r.locked && sumMinor(r.by_kind.map((k) => k.total)) !== total)
+    throw new Error("Inconsistent fee report response");
+  return {
+    from: r.from,
+    to: r.to,
+    asOf: r.as_of,
+    accountId: r.account_id,
+    total: r.total,
+    interestTax: r.interest_tax,
+    byBank: r.by_bank.map((b) => ({
+      bank: b.bank,
+      total: b.total,
+      shareBp: b.share_bp,
+      byKind: b.by_kind,
+      accountIds: b.account_ids,
+    })),
+    byKind: r.by_kind.map((k) => ({ kind: k.kind, total: k.total, shareBp: k.share_bp })),
+    locked: r.locked,
+    projection: r.projection
+      ? {
+          basis: r.projection.basis as FeeLeakBasis,
+          monthsUsed: r.projection.months_used,
+          monthly: r.projection.monthly,
+          annual: r.projection.annual,
+        }
+      : null,
+  };
+}
+export type FeeLeakReport = ReturnType<typeof mapFeeLeak>;

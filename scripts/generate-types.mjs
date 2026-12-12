@@ -67,6 +67,9 @@ ledger_page: {Args:{p_limit?:number;p_cursor?:Json;p_account_id?:string;p_type?:
 manage_fee_schedule: {Args:{p_action:string;p_payload?:Json;p_id?:string;p_request_id?:string};Returns:string};
 post_due_fees: {Args:Record<string,never>;Returns:Json};
 skip_fee_posting: {Args:{p_schedule_id:string;p_period:string};Returns:undefined};
+reconcile_account: {Args:{p_account_id:string;p_date:string;p_statement_balance:string;p_note?:string;p_request_id?:string;p_expected_computed?:string};Returns:Json};
+account_balance_as_of: {Args:{p_account_id:string;p_date:string};Returns:string};
+fee_leak_report: {Args:{p_from:string;p_through:string;p_account_id?:string};Returns:Json};
 };Enums: Record<string,never>;CompositeTypes: Record<string,never>;
 }};
 export type Tables<T extends keyof (Database['public']['Tables'] & Database['public']['Views'])> = (Database['public']['Tables'] & Database['public']['Views'])[T]['Row'];

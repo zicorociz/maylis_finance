@@ -2,7 +2,16 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { EyeOff, ShieldCheck, UserRound, LogOut, Mail } from "lucide-react";
+import {
+  Download,
+  EyeOff,
+  Languages,
+  Sparkles,
+  ShieldCheck,
+  UserRound,
+  LogOut,
+  Mail,
+} from "lucide-react";
 import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,12 +19,17 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ErrorState, LoadingState } from "@/components/query-state";
 import { useAuth, signOut, sendPasswordReset } from "@/lib/auth";
-import { useProfile, saveProfile } from "@/lib/profile";
+import { useProfile, saveProfile, isPro } from "@/lib/profile";
+import { UpgradeCard } from "@/components/upgrade-card";
+import { useLanguage } from "@/lib/i18n";
+import { useInstallPrompt } from "@/lib/pwa";
 import { usePrivacy } from "@/lib/privacy";
 import { friendlyError } from "@/lib/finance";
 export const Route = createFileRoute("/app/settings")({ component: Settings });
 function Settings() {
   const { user } = useAuth();
+  const { t, lang, setLang } = useLanguage();
+  const install = useInstallPrompt();
   const profile = useProfile(user?.id);
   const q = useQueryClient(),
     navigate = useNavigate();
@@ -34,7 +48,7 @@ function Settings() {
       await saveProfile(name);
       setDirty(false);
       await q.invalidateQueries({ queryKey: ["profile", user?.id] });
-      toast.success("Profile updated");
+      toast.success(t("setProfileUpdated"));
     } catch (e) {
       toast.error(friendlyError(e));
     } finally {
@@ -47,9 +61,9 @@ function Settings() {
     try {
       const { error } = await sendPasswordReset(user.email);
       if (error) throw error;
-      toast.success("Check your email for a password reset link.");
+      toast.success(t("setResetSent"));
     } catch {
-      toast.error("The reset email could not be sent. Please try again.");
+      toast.error(t("setResetFail"));
     } finally {
       setSending(false);
     }
@@ -58,21 +72,18 @@ function Settings() {
   if (profile.isPending || !profile.data) return <LoadingState />;
   return (
     <>
-      <PageHeader
-        title="Make it yours."
-        description="A few thoughtful settings for your everyday money space."
-      />
+      <PageHeader title={t("setTitle")} description={t("setDesc")} />
       <div className="settings-grid">
         <section className="card-surface p-5 sm:p-7">
           <div className="flex items-center gap-3">
             <span className="icon-tile bg-primary/10 text-primary">
               <UserRound size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">Your profile</h2>
+            <h2 className="text-lg font-extrabold tracking-tight">{t("setProfile")}</h2>
           </div>
           <form className="mt-6 space-y-5" onSubmit={save}>
             <div className="space-y-2">
-              <Label htmlFor="settings-name">Full name</Label>
+              <Label htmlFor="settings-name">{t("setFullName")}</Label>
               <Input
                 id="settings-name"
                 value={name}
@@ -85,14 +96,12 @@ function Settings() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="settings-email">Sign-in email</Label>
+              <Label htmlFor="settings-email">{t("setEmail")}</Label>
               <Input id="settings-email" value={user?.email ?? ""} readOnly />
-              <p className="text-xs text-muted-foreground">
-                Use your purchase provider’s support channel for an account email change.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("setEmailHint")}</p>
             </div>
             <Button type="submit" disabled={saving || !dirty || !name.trim()}>
-              {saving ? "Saving…" : "Save profile"}
+              {saving ? t("setSaving") : t("setSaveProfile")}
             </Button>
           </form>
         </section>
@@ -101,42 +110,102 @@ function Settings() {
             <span className="icon-tile bg-primary/10 text-primary">
               <EyeOff size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">A little more privacy</h2>
+            <h2 className="text-lg font-extrabold tracking-tight">{t("setPrivacy")}</h2>
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
-            <Label htmlFor="privacy-mode">Hide display amounts</Label>
+            <Label htmlFor="privacy-mode">{t("setHideAmounts")}</Label>
             <Switch id="privacy-mode" checked={hidden} onCheckedChange={toggle} />
           </div>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            Hide balances, activity amounts, notes and charts across the app on this browser.
-            Amounts being entered or edited remain visible.
+            {t("setPrivacyBody")}
           </p>
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-            This is visual privacy. Your session still has access to its financial data; it does not
-            encrypt or secure your screen or browser.
+            {t("setPrivacyNote")}
           </p>
         </section>
+        <section className="card-surface p-5 sm:p-7" data-testid="plan-section">
+          <div className="flex items-center gap-3">
+            <span className="icon-tile bg-primary/10 text-primary">
+              <Sparkles size={20} />
+            </span>
+            <h2 className="text-lg font-extrabold tracking-tight">{t("settingsPlanTitle")}</h2>
+          </div>
+          <p
+            data-testid="plan-badge"
+            className="mt-5 inline-flex rounded-full border-2 border-black bg-white px-3 py-1 text-xs font-extrabold"
+          >
+            {isPro(profile.data) ? t("proBadgePro") : t("proBadgeFree")}
+          </p>
+          {isPro(profile.data) ? (
+            <p className="mt-3 text-sm text-muted-foreground">{t("proAlreadyPro")}</p>
+          ) : (
+            <>
+              <UpgradeCard className="mt-4" />
+              <p className="mt-3 text-xs text-muted-foreground">{t("proPaidNote")}</p>
+            </>
+          )}
+        </section>
+        <section className="card-surface p-5 sm:p-7">
+          <div className="flex items-center gap-3">
+            <span className="icon-tile bg-primary/10 text-primary">
+              <Languages size={20} />
+            </span>
+            <h2 className="text-lg font-extrabold tracking-tight">{t("setLanguage")}</h2>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-3" role="group" aria-label={t("setLanguage")}>
+            {(["id", "en"] as const).map((code) => (
+              <Button
+                key={code}
+                type="button"
+                variant={lang === code ? "default" : "outline"}
+                aria-pressed={lang === code}
+                className="h-11"
+                onClick={() => setLang(code)}
+              >
+                {code === "id" ? "Bahasa Indonesia" : "English"}
+              </Button>
+            ))}
+          </div>
+        </section>
+        {!install.installed && (install.canInstall || install.ios) && (
+          <section className="card-surface p-5 sm:p-7" data-testid="install-section">
+            <div className="flex items-center gap-3">
+              <span className="icon-tile bg-primary/10 text-primary">
+                <Download size={20} />
+              </span>
+              <h2 className="text-lg font-extrabold tracking-tight">{t("installTitle")}</h2>
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">{t("installDesc")}</p>
+            {install.canInstall ? (
+              <Button className="mt-4 h-11" onClick={() => void install.install()}>
+                {t("installButton")}
+              </Button>
+            ) : (
+              <p className="mt-4 text-sm font-medium">{t("installIosHint")}</p>
+            )}
+          </section>
+        )}
         <section className="card-surface p-5 sm:p-7">
           <div className="flex items-center gap-3">
             <span className="icon-tile bg-primary/10 text-primary">
               <ShieldCheck size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">Account & access</h2>
+            <h2 className="text-lg font-extrabold tracking-tight">{t("setAccountAccess")}</h2>
           </div>
           <dl className="mt-6 space-y-4 text-sm">
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Membership</dt>
+              <dt className="text-muted-foreground">{t("setMembership")}</dt>
               <dd className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                 {profile.data.access_status}
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Currency</dt>
-              <dd>Indonesian rupiah · IDR</dd>
+              <dt className="text-muted-foreground">{t("setCurrency")}</dt>
+              <dd>{t("setCurrencyValue")}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Booking timezone</dt>
-              <dd>Jakarta · UTC+7</dd>
+              <dt className="text-muted-foreground">{t("setTimezone")}</dt>
+              <dd>{t("setTimezoneValue")}</dd>
             </div>
           </dl>
           <Button
@@ -146,25 +215,17 @@ function Settings() {
             onClick={() => void resetPassword()}
           >
             <Mail size={16} />
-            {sending ? "Sending…" : "Send password reset"}
+            {sending ? t("setSending") : t("setSendReset")}
           </Button>
         </section>
         <section className="card-surface p-5 sm:p-7">
-          <p className="eyebrow">GOOD TO KNOW</p>
-          <h2 className="mt-2 text-lg font-extrabold tracking-tight">A tracker, at your pace.</h2>
+          <p className="eyebrow">{t("setGoodToKnow")}</p>
+          <h2 className="mt-2 text-lg font-extrabold tracking-tight">{t("setTrackerTitle")}</h2>
           <ul className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground">
-            <li>
-              Record interest and bank fees when they occur. Account rates are reference
-              information.
-            </li>
-            <li>
-              Archived accounts remain in total wealth and history. Restore one to add entries.
-            </li>
-            <li>
-              Need help with access? Reply to your purchase receipt or contact the seller where you
-              purchased.
-            </li>
-            <li>Budget planning is not part of this release.</li>
+            <li>{t("setTip1")}</li>
+            <li>{t("setTip2")}</li>
+            <li>{t("setTip3")}</li>
+            <li>{t("setTip4")}</li>
           </ul>
         </section>
       </div>
@@ -174,12 +235,12 @@ function Settings() {
         onClick={() =>
           void signOut().then(
             () => navigate({ to: "/login", replace: true }),
-            () => toast.error("Sign-out could not be confirmed. Please retry."),
+            () => toast.error(t("setSignOutFail")),
           )
         }
       >
         <LogOut size={16} />
-        Sign out
+        {t("setSignOut")}
       </Button>
     </>
   );

@@ -1,5 +1,7 @@
-import { ArrowRight, Plus } from "lucide-react";
-import { Money } from "@/lib/privacy";
+import { ArrowRight, Plus, ReceiptText } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
+import { Money, usePrivacy } from "@/lib/privacy";
+import { formatIDR } from "@/lib/money";
 
 type QuickHubProps = {
   firstName: string;
@@ -7,6 +9,8 @@ type QuickHubProps = {
   status: "loading" | "error" | "ready";
   onAddEntry: () => void;
   onOpenDashboard: () => void;
+  /** This month's bank fees and the yearly projection; omitted until loaded (never shown as zero). */
+  feeTeaser?: { total: number; annual?: number | undefined } | undefined;
 };
 
 // Shared Neo-Brutalism "press" behaviour for the two large, thumb-friendly buttons.
@@ -19,14 +23,19 @@ export function QuickHub({
   status,
   onAddEntry,
   onOpenDashboard,
+  feeTeaser,
 }: QuickHubProps) {
+  const { t } = useLanguage();
+  const { hidden } = usePrivacy();
+  const showTeaser =
+    feeTeaser !== undefined && (feeTeaser.total > 0 || (feeTeaser.annual ?? 0) > 0);
   return (
     <section aria-labelledby="quick-hub-title" className="mx-auto w-full max-w-xl">
-      <p className="eyebrow">MENU CEPAT</p>
+      <p className="eyebrow">{t("hubEyebrow")}</p>
       <h1 id="quick-hub-title" className="page-title mt-2">
-        Halo, {firstName}.
+        {t("hubGreeting", { name: firstName })}
       </h1>
-      <p className="mt-2 text-sm font-medium text-[#222222]">Mau ngapain hari ini?</p>
+      <p className="mt-2 text-sm font-medium text-[#222222]">{t("hubAsk")}</p>
 
       <div className="mt-6 grid gap-5">
         <button
@@ -38,10 +47,10 @@ export function QuickHub({
           <span className="flex size-14 items-center justify-center rounded-xl border-2 border-black bg-white text-[#111111] shadow-[3px_3px_0px_0px_#000000]">
             <Plus size={30} strokeWidth={3} aria-hidden="true" />
           </span>
-          <span className="mt-4 block text-2xl font-extrabold tracking-tight">Isi Data Baru</span>
-          <span className="mt-1 block text-sm font-medium">
-            Catat pemasukan, pengeluaran, atau transfer sekarang
+          <span className="mt-4 block text-2xl font-extrabold tracking-tight">
+            {t("hubAddTitle")}
           </span>
+          <span className="mt-1 block text-sm font-medium">{t("hubAddDesc")}</span>
         </button>
 
         <button
@@ -50,7 +59,7 @@ export function QuickHub({
           data-testid="hub-open-dashboard"
           className={`${PRESS} bg-white text-[#111111]`}
         >
-          <span className="eyebrow block">TOTAL UANG KAMU SAAT INI</span>
+          <span className="eyebrow block">{t("hubTotalEyebrow")}</span>
           <span
             data-testid="hub-total-money"
             aria-busy={status === "loading"}
@@ -59,16 +68,44 @@ export function QuickHub({
             {status === "ready" && totalMoney !== undefined ? (
               <Money value={totalMoney} />
             ) : status === "error" ? (
-              <span className="text-base font-semibold">Total belum bisa dimuat</span>
+              <span className="text-base font-semibold">{t("hubTotalError")}</span>
             ) : (
-              <span className="text-base font-semibold">Memuat total…</span>
+              <span className="text-base font-semibold">{t("hubTotalLoading")}</span>
             )}
           </span>
           <span className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-black bg-[#8B46CE] px-4 py-2 font-semibold text-white shadow-[3px_3px_0px_0px_#000000]">
-            Buka Rincian Dashboard
+            {t("hubOpenDashboard")}
             <ArrowRight size={16} aria-hidden="true" />
           </span>
         </button>
+
+        {showTeaser && feeTeaser && (
+          <button
+            type="button"
+            onClick={onOpenDashboard}
+            data-testid="hub-fee-teaser"
+            className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-black bg-white p-4 text-left shadow-[4px_4px_0px_0px_#000000] transition-all active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-black bg-[#FFC83D]">
+              <ReceiptText size={20} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block break-words text-sm font-extrabold">
+                {t("hubFeeTeaser", { amount: hidden ? "••••••" : formatIDR(feeTeaser.total) })}
+              </span>
+              {feeTeaser.annual !== undefined && (
+                <span className="block break-words text-xs text-muted-foreground">
+                  {t("hubFeeTeaserProjection", {
+                    amount: hidden ? "••••••" : formatIDR(feeTeaser.annual),
+                  })}
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 text-xs font-bold underline underline-offset-2">
+              {t("hubFeeTeaserCta")}
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );

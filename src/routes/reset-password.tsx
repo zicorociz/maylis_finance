@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updatePassword, useAuth } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function ResetPasswordPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { session, loading, error: sessionError } = useAuth();
   const [password, setPassword] = useState("");
@@ -34,11 +36,11 @@ function ResetPasswordPage() {
     setFormError("");
     if (loading || !session) return;
     if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+      toast.error(t("resetTooShort"));
       return;
     }
     if (password !== confirm) {
-      toast.error("Passwords do not match.");
+      toast.error(t("resetMismatch"));
       return;
     }
     setSubmitting(true);
@@ -47,36 +49,31 @@ function ResetPasswordPage() {
     }));
     setSubmitting(false);
     if (error) {
-      setFormError(
-        "This request could not be completed. Check your details and connection, then try again.",
-      );
+      setFormError(t("authRequestFail"));
       return;
     }
-    toast.success("Password updated");
+    toast.success(t("resetDone"));
     navigate({ to: "/app", replace: true });
   }
 
   if (sessionError)
     return (
-      <AuthLayout title="Session unavailable" description={sessionError}>
-        <Button onClick={() => window.location.reload()}>Try again</Button>
+      <AuthLayout title={t("resetSessionTitle")} description={sessionError}>
+        <Button onClick={() => window.location.reload()}>{t("tryAgain")}</Button>
       </AuthLayout>
     );
   if (!loading && !session) {
     return (
-      <AuthLayout
-        title="Link expired"
-        description="This password reset link is invalid or has expired. Request a new one."
-      >
+      <AuthLayout title={t("resetExpiredTitle")} description={t("resetExpiredDesc")}>
         <Button className="w-full" asChild>
-          <Link to="/forgot-password">Request a new link</Link>
+          <Link to="/forgot-password">{t("resetRequestNew")}</Link>
         </Button>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title="Set a new password" description="Choose a password you haven't used before.">
+    <AuthLayout title={t("resetTitle")} description={t("resetDesc")}>
       <form onSubmit={onSubmit} className="space-y-5">
         {formError && (
           <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
@@ -84,7 +81,7 @@ function ResetPasswordPage() {
           </p>
         )}
         <div className="space-y-2">
-          <Label htmlFor="password">New password</Label>
+          <Label htmlFor="password">{t("resetNew")}</Label>
           <Input
             id="password"
             type="password"
@@ -95,7 +92,7 @@ function ResetPasswordPage() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm password</Label>
+          <Label htmlFor="confirm">{t("resetConfirm")}</Label>
           <Input
             id="confirm"
             type="password"
@@ -106,7 +103,7 @@ function ResetPasswordPage() {
           />
         </div>
         <Button type="submit" className="w-full" disabled={submitting || loading}>
-          {submitting ? "Updating…" : "Update password"}
+          {submitting ? t("resetUpdating") : t("resetSubmit")}
         </Button>
       </form>
     </AuthLayout>

@@ -31,18 +31,28 @@ import {
   friendlyError,
   manageFeeSchedule,
   updateAccount,
+  useAccounts,
   useRefreshMoney,
   type AccountBalance,
   type AccountType,
 } from "@/lib/finance";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { todayISO } from "@/lib/money";
+import { FREE_ACCOUNT_LIMIT, isPro, useProfile } from "@/lib/profile";
+import { UpgradeCard } from "@/components/upgrade-card";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account?: AccountBalance | null;
   onSaved?: () => Promise<void> | void;
+};
+
+const TYPE_KEY: Record<AccountType, TranslationKey> = {
+  bank: "accTypeBank",
+  ewallet: "accTypeEwallet",
+  cash: "accTypeCash",
+  other: "accTypeOther",
 };
 
 const EMPTY = {
@@ -65,6 +75,13 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const editing = Boolean(account);
+  const profile = useProfile(user?.id);
+  const accountList = useAccounts(user?.id);
+  // PostgreSQL enforces the plan; this only explains it. Unknown plan never blocks the form.
+  const planKnown = profile.data !== undefined;
+  const pro = isPro(profile.data);
+  const atLimit =
+    !editing && planKnown && !pro && (accountList.data?.length ?? 0) >= FREE_ACCOUNT_LIMIT;
   const requestId = useRef(crypto.randomUUID());
   const scheduleRequestId = useRef(crypto.randomUUID());
 
@@ -72,7 +89,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
   const [feeAmount, setFeeAmount] = useState(0);
   const [feeDayOfMonth, setFeeDayOfMonth] = useState(1);
   const [feeWaiveBalance, setFeeWaiveBalance] = useState("");
-  const [feeLabel, setFeeLabel] = useState("Biaya admin bulanan");
+  const [feeLabel, setFeeLabel] = useState("");
   const [feeStartThisMonth, setFeeStartThisMonth] = useState(false);
   const [existingScheduleId, setExistingScheduleId] = useState<string | null>(null);
 
@@ -85,7 +102,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
     setFeeAmount(0);
     setFeeDayOfMonth(1);
     setFeeWaiveBalance("");
-    setFeeLabel("Biaya admin bulanan");
+    setFeeLabel("");
     setFeeStartThisMonth(false);
     setExistingScheduleId(null);
     if (account) {
@@ -118,7 +135,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
               setFeeWaiveBalance(
                 data.waive_min_balance != null ? String(data.waive_min_balance) : "",
               );
-              setFeeLabel(data.label || "Biaya admin bulanan");
+              setFeeLabel(data.label);
               setExistingScheduleId(data.id);
             }
           });
@@ -136,16 +153,16 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
       form.initialBalance < 0 ||
       form.adminFee < 0
     ) {
-      toast.error("Enter valid, nonnegative amounts.");
+      toast.error(t("accErrAmounts"));
       return;
     }
     if (!form.name.trim()) {
-      toast.error("Enter an account name.");
+      toast.error(t("accErrName"));
       return;
     }
     const rate = form.interestRate.trim() === "" ? null : Number(form.interestRate);
     if (rate !== null && (Number.isNaN(rate) || rate < 0)) {
-      toast.error("Enter a valid interest rate.");
+      toast.error(t("accErrRate"));
       return;
     }
 
@@ -166,14 +183,14 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
       feeAmount > 0 &&
       (feeDayOfMonth < 1 || feeDayOfMonth > 31 || !Number.isInteger(feeDayOfMonth))
     ) {
-      toast.error("Enter a charge day between 1 and 31.");
+      toast.error(t("accErrDay"));
       return;
     }
     const waiveBalance = feeWaiveBalance.trim()
       ? Number(feeWaiveBalance.trim().replace(",", "."))
       : null;
     if (waiveBalance !== null && (!Number.isFinite(waiveBalance) || waiveBalance < 0)) {
-      toast.error("Enter a valid nonnegative waive balance.");
+      toast.error(t("accErrWaive"));
       return;
     }
 
@@ -194,7 +211,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
             amount: feeAmount,
             dayOfMonth: feeDayOfMonth,
             waiveMinBalance: waiveBalance,
-            label: feeLabel.trim() || "Biaya admin bulanan",
+            label: feeLabel.trim() || t("adminFeeDefaultLabel"),
             startThisMonth: feeStartThisMonth,
           };
           if (existingScheduleId) {
@@ -208,12 +225,12 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
       }
 
       const refreshed = await refresh();
-      if (refreshed) toast.success(editing ? "Account updated" : "Account added");
-      else toast.warning("Account saved. Some data could not refresh; please retry loading.");
+      if (refreshed) toast.success(editing ? t("accUpdated") : t("accAdded"));
+      else toast.warning(t("accSavedStale"));
       onOpenChange(false);
       await onSaved?.();
     } catch (error) {
-      toast.error(friendlyError(error, "Account could not be saved. Please try again."));
+      toast.error(friendlyError(error, t("accSaveFailed")));
     } finally {
       setSaving(false);
     }
@@ -223,137 +240,111 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit account" : "Add account"}</DialogTitle>
-          <DialogDescription>
-            {editing
-              ? "Account type and opening details are locked after the first entry."
-              : "Tell Maylis where you keep your money."}
-          </DialogDescription>
+          <DialogTitle>{editing ? t("accEditTitle") : t("accAddTitle")}</DialogTitle>
+          <DialogDescription>{editing ? t("accEditDesc") : t("accAddDesc")}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="acc-name">Account name</Label>
-            <Input
-              id="acc-name"
-              className="h-11 text-base"
-              placeholder="Daily account"
-              maxLength={60}
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="acc-inst">Institution</Label>
-            <Input
-              id="acc-inst"
-              list="institution-list"
-              className="h-11 text-base"
-              placeholder="Jago"
-              value={form.institution}
-              onChange={(e) => setForm((f) => ({ ...f, institution: e.target.value }))}
-            />
-            <datalist id="institution-list">
-              {INSTITUTIONS.map((i) => (
-                <option key={i} value={i} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Account type</Label>
-              <Select
-                disabled={Boolean(account?.history_locked)}
-                value={form.type}
-                onValueChange={(v) => setForm((f) => ({ ...f, type: v as AccountType }))}
+        {atLimit ? (
+          <div className="space-y-4" data-testid="account-limit">
+            <UpgradeCard reason={t("proAccountLimit")} />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => onOpenChange(false)}
               >
-                <SelectTrigger className="!h-11 text-base">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(ACCOUNT_TYPE_LABEL) as AccountType[]).map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {ACCOUNT_TYPE_LABEL[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                {t("entryCancel")}
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="acc-initial">Starting balance</Label>
-              <CurrencyInput
-                id="acc-initial"
-                disabled={Boolean(account?.history_locked)}
-                value={form.initialBalance}
-                onValueChange={(v) => setForm((f) => ({ ...f, initialBalance: v }))}
+              <Label htmlFor="acc-name">{t("accName")}</Label>
+              <Input
+                id="acc-name"
+                className="h-11 text-base"
+                placeholder={t("accNamePlaceholder")}
+                maxLength={60}
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               />
-              <p className="text-xs text-muted-foreground">
-                Money already in this account. Not counted as income.
-              </p>
             </div>
-          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="acc-opening">Opening date</Label>
-            <Input
-              id="acc-opening"
-              type="date"
-              value={form.openingDate}
-              min="1900-01-01"
-              max={todayISO()}
-              disabled={Boolean(account?.history_locked)}
-              onChange={(e) => setForm((f) => ({ ...f, openingDate: e.target.value }))}
-            />
-            <p className="text-xs text-muted-foreground">
-              Your opening balance enters tracked wealth on this day. Entries must be on or after
-              it.
-            </p>
-          </div>
-          {account?.history_locked && (
-            <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-              Need to reconcile a balance? Use a dated correction from this account’s detail page.
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => setAdvanced((a) => !a)}
-            className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm font-medium"
-          >
-            Advanced settings
-            <ChevronDown
-              className={`size-4 transition-transform ${advanced ? "rotate-180" : ""}`}
-            />
-          </button>
+            <div className="space-y-2">
+              <Label htmlFor="acc-inst">{t("accInstitution")}</Label>
+              <Input
+                id="acc-inst"
+                list="institution-list"
+                className="h-11 text-base"
+                placeholder="Jago"
+                value={form.institution}
+                onChange={(e) => setForm((f) => ({ ...f, institution: e.target.value }))}
+              />
+              <datalist id="institution-list">
+                {INSTITUTIONS.map((i) => (
+                  <option key={i} value={i} />
+                ))}
+              </datalist>
+            </div>
 
-          {advanced ? (
-            <div className="space-y-4 rounded-lg border border-border p-4">
-              <div className="flex items-center justify-between gap-4">
-                <Label htmlFor="acc-interest" className="font-normal">
-                  Interest enabled
-                </Label>
-                <Switch
-                  id="acc-interest"
-                  checked={form.interestEnabled}
-                  onCheckedChange={(v) => setForm((f) => ({ ...f, interestEnabled: v }))}
-                />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>{t("accType")}</Label>
+                <Select
+                  disabled={Boolean(account?.history_locked)}
+                  value={form.type}
+                  onValueChange={(v) => setForm((f) => ({ ...f, type: v as AccountType }))}
+                >
+                  <SelectTrigger className="!h-11 text-base">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(ACCOUNT_TYPE_LABEL) as AccountType[]).map((kind) => (
+                      <SelectItem key={kind} value={kind}>
+                        {t(TYPE_KEY[kind])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              {form.interestEnabled ? (
-                <div className="space-y-2">
-                  <Label htmlFor="acc-rate">Interest rate (% per year)</Label>
-                  <Input
-                    id="acc-rate"
-                    inputMode="decimal"
-                    className="h-11 text-base"
-                    placeholder="3.5"
-                    value={form.interestRate}
-                    onChange={(e) => setForm((f) => ({ ...f, interestRate: e.target.value }))}
-                  />
-                </div>
-              ) : null}
+              <div className="space-y-2">
+                <Label htmlFor="acc-initial">{t("accStartingBalance")}</Label>
+                <CurrencyInput
+                  id="acc-initial"
+                  disabled={Boolean(account?.history_locked)}
+                  value={form.initialBalance}
+                  onValueChange={(v) => setForm((f) => ({ ...f, initialBalance: v }))}
+                />
+                <p className="text-xs text-muted-foreground">{t("accStartingHint")}</p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="acc-opening">{t("accOpeningDate")}</Label>
+              <Input
+                id="acc-opening"
+                type="date"
+                value={form.openingDate}
+                min="1900-01-01"
+                max={todayISO()}
+                disabled={Boolean(account?.history_locked)}
+                onChange={(e) => setForm((f) => ({ ...f, openingDate: e.target.value }))}
+              />
+              <p className="text-xs text-muted-foreground">{t("accOpeningHint")}</p>
+            </div>
+            {account?.history_locked && (
+              <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+                {t("accReconcileHint")}
+              </p>
+            )}
+            {planKnown && !pro ? (
+              <UpgradeCard compact reason={t("proAdminLocked")} />
+            ) : (
               <div className="space-y-3 rounded-lg border border-border p-3">
                 <p className="text-sm font-semibold">{t("adminFeeSchedule")}</p>
+                <p className="text-xs text-muted-foreground">{t("adminFeeSectionHint")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="acc-fee-amount">{t("adminFeeAmount")}</Label>
@@ -401,7 +392,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
                     onChange={(e) => setFeeLabel(e.target.value)}
                   />
                 </div>
-                {feeAmount > 0 && feeDayOfMonth <= new Date().getDate() && (
+                {feeAmount > 0 && feeDayOfMonth <= Number(todayISO().slice(8, 10)) && (
                   <label className="flex cursor-pointer items-start gap-2">
                     <input
                       type="checkbox"
@@ -418,37 +409,73 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
                   </label>
                 )}
                 {feeAmount === 0 && existingScheduleId && (
-                  <p className="text-xs text-muted-foreground">
-                    Setting amount to 0 will deactivate the current schedule.
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t("accFeeOffNote")}</p>
                 )}
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="acc-notes">Notes</Label>
-                <Textarea
-                  id="acc-notes"
-                  rows={3}
-                  value={form.notes}
-                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button
+            )}
+            <button
               type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => onOpenChange(false)}
+              onClick={() => setAdvanced((a) => !a)}
+              className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm font-medium"
             >
-              Cancel
-            </Button>
-            <Button type="submit" className="h-11" disabled={saving}>
-              {saving ? "Saving…" : editing ? "Save changes" : "Add account"}
-            </Button>
-          </DialogFooter>
-        </form>
+              {t("accAdvanced")}
+              <ChevronDown
+                className={`size-4 transition-transform ${advanced ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {advanced ? (
+              <div className="space-y-4 rounded-lg border border-border p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="acc-interest" className="font-normal">
+                    {t("accInterestEnabled")}
+                  </Label>
+                  <Switch
+                    id="acc-interest"
+                    checked={form.interestEnabled}
+                    onCheckedChange={(v) => setForm((f) => ({ ...f, interestEnabled: v }))}
+                  />
+                </div>
+                {form.interestEnabled ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="acc-rate">{t("accInterestRate")}</Label>
+                    <Input
+                      id="acc-rate"
+                      inputMode="decimal"
+                      className="h-11 text-base"
+                      placeholder="3.5"
+                      value={form.interestRate}
+                      onChange={(e) => setForm((f) => ({ ...f, interestRate: e.target.value }))}
+                    />
+                  </div>
+                ) : null}
+                <div className="space-y-2">
+                  <Label htmlFor="acc-notes">{t("accNotes")}</Label>
+                  <Textarea
+                    id="acc-notes"
+                    rows={3}
+                    value={form.notes}
+                    onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11"
+                onClick={() => onOpenChange(false)}
+              >
+                {t("entryCancel")}
+              </Button>
+              <Button type="submit" className="h-11" disabled={saving}>
+                {saving ? t("accSaving") : editing ? t("accSaveChanges") : t("accAddTitle")}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

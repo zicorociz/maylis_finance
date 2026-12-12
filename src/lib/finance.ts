@@ -2,12 +2,31 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, Json } from "@/integrations/supabase/types";
-import { accountSchema, categorySchema, ledgerPageSchema, type LedgerCursor } from "./contracts";
+import {
+  accountSchema,
+  categorySchema,
+  ledgerPageSchema,
+  mapFeeLeak,
+  moneyValue,
+  reconcileResultSchema,
+  reconciliationRowSchema,
+  reconciliationStatusSchema,
+  type LedgerCursor,
+  type ReconcileResult,
+} from "./contracts";
 import type { AccountBalance, CategoryRow, LedgerEntry } from "./contracts";
 import { decimalAmount, toMinor } from "./money";
 import { refreshMoneyQueries } from "./cache";
 import { useAuth } from "./auth";
-export type { AccountBalance, CategoryRow, LedgerEntry } from "./contracts";
+export type {
+  AccountBalance,
+  CategoryRow,
+  FeeLeakReport,
+  LedgerEntry,
+  ReconcileResult,
+  ReconciliationRow,
+  ReconciliationStatus,
+} from "./contracts";
 export type AccountRow = Tables<"accounts">;
 export type TransactionRow = Tables<"transactions">;
 export type TransferRow = Tables<"transfers">;
@@ -477,6 +496,114 @@ export function useFeeSchedules(userId: string | undefined, accountId: string | 
         .abortSignal(signal);
       if (error) throw error;
       return data ?? [];
+    },
+  });
+}
+
+/** Reconciliation: the SERVER computes the gap; the browser only sends the figure it read. */
+export async function reconcileAccount(
+  input: {
+    accountId: string;
+    date: string;
+    statementBalance: number;
+    note: string | null;
+    expectedComputed?: number | null;
+  },
+  requestId: string,
+): Promise<ReconcileResult> {
+  const { data, error } = await supabase.rpc("reconcile_account", {
+    p_account_id: input.accountId,
+    p_date: input.date,
+    p_statement_balance: decimalAmount(input.statementBalance),
+    // p_note has no SQL default, so it is always sent (empty means "no note"; the server nullifs it).
+    p_note: input.note?.trim() ?? "",
+    p_request_id: requestId,
+    ...(input.expectedComputed != null
+      ? { p_expected_computed: decimalAmount(input.expectedComputed) }
+      : {}),
+  });
+  if (error) throw error;
+  return reconcileResultSchema.parse(data);
+}
+
+export function useBalanceAsOf(
+  userId: string | undefined,
+  accountId: string | undefined,
+  date: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["reconciliation", "preview", userId, accountId, date],
+    enabled: Boolean(userId && accountId && date && enabled),
+    gcTime: 0,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { data, error } = await supabase
+        .rpc("account_balance_as_of", { p_account_id: accountId!, p_date: date })
+        .abortSignal(signal);
+      if (error) throw error;
+      return moneyValue.parse(data);
+    },
+  });
+}
+
+export function useReconciliationStatuses(userId: string | undefined) {
+  return useQuery({
+    queryKey: ["reconciliation", "status", userId],
+    enabled: Boolean(userId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { data, error } = await supabase
+        .from("account_reconciliation_status")
+        .select("*")
+        .eq("user_id", userId!)
+        .abortSignal(signal);
+      if (error) throw error;
+      return reconciliationStatusSchema.array().parse(data);
+    },
+  });
+}
+
+export function useReconciliationHistory(
+  userId: string | undefined,
+  accountId: string | undefined,
+  limit = 5,
+) {
+  return useQuery({
+    queryKey: ["reconciliation", "history", userId, accountId, limit],
+    enabled: Boolean(userId && accountId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { data, error } = await supabase
+        .from("account_reconciliations")
+        .select("*")
+        .eq("user_id", userId!)
+        .eq("account_id", accountId!)
+        .order("reconciled_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(limit)
+        .abortSignal(signal);
+      if (error) throw error;
+      return reconciliationRowSchema.array().parse(data);
+    },
+  });
+}
+
+export function useFeeLeak(
+  userId: string | undefined,
+  range: { from: string; through: string },
+  accountId?: string,
+) {
+  return useQuery({
+    queryKey: ["fee-leak", userId, accountId ?? null, range.from, range.through],
+    enabled: Boolean(userId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { data, error } = await supabase
+        .rpc("fee_leak_report", {
+          p_from: range.from,
+          p_through: range.through,
+          ...(accountId ? { p_account_id: accountId } : {}),
+        })
+        .abortSignal(signal);
+      if (error) throw error;
+      return mapFeeLeak(data);
     },
   });
 }

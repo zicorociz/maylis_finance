@@ -51,7 +51,8 @@ import {
   type FeeKind,
   type LedgerEntry,
 } from "@/lib/finance";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, type TranslationKey } from "@/lib/i18n";
+import { useLabels } from "@/lib/labels";
 import { usePrivacy, Money } from "@/lib/privacy";
 import { ErrorState, LoadingState } from "@/components/query-state";
 
@@ -59,29 +60,51 @@ export type EntryMode =
   "expense" | "income" | "transfer" | "withdrawal" | "deposit" | "interest" | "fee";
 
 type QuickAction = { type: "atm" | "topup"; label: string; labelHint: string; icon: typeof Plus };
-
-const PRIMARY: { value: EntryMode; label: string; icon: typeof Plus; hint: string }[] = [
-  { value: "income", label: "Income", icon: ArrowDownLeft, hint: "Money coming in" },
-  { value: "expense", label: "Expense", icon: ArrowUpRight, hint: "Money going out" },
-  { value: "transfer", label: "Transfer", icon: ArrowLeftRight, hint: "Between your accounts" },
-];
-
-const SECONDARY: { value: EntryMode; label: string; icon: typeof Plus; hint: string }[] = [
-  { value: "interest", label: "Interest", icon: Percent, hint: "Bank interest received" },
-  { value: "fee", label: "Bank fee", icon: Receipt, hint: "Admin or monthly fee" },
-];
-
-const TITLE: Record<EntryMode, string> = {
-  expense: "Expense",
-  income: "Income",
-  transfer: "Transfer",
-  withdrawal: "Cash withdrawal",
-  deposit: "Cash deposit",
-  interest: "Interest",
-  fee: "Bank fee",
+type ModeCard = {
+  value: EntryMode;
+  label: TranslationKey;
+  icon: typeof Plus;
+  hint: TranslationKey;
 };
 
+const PRIMARY: ModeCard[] = [
+  { value: "income", label: "entryIncome", icon: ArrowDownLeft, hint: "entryIncomeHint" },
+  { value: "expense", label: "entryExpense", icon: ArrowUpRight, hint: "entryExpenseHint" },
+  { value: "transfer", label: "entryTransfer", icon: ArrowLeftRight, hint: "entryTransferHint" },
+];
+
+const SECONDARY: ModeCard[] = [
+  { value: "interest", label: "entryInterest", icon: Percent, hint: "entryInterestHint" },
+  { value: "fee", label: "entryFee", icon: Receipt, hint: "entryFeeHint" },
+];
+
+const TITLE_KEY: Record<EntryMode, TranslationKey> = {
+  expense: "entryExpense",
+  income: "entryIncome",
+  transfer: "entryTransfer",
+  withdrawal: "entryWithdrawal",
+  deposit: "entryDeposit",
+  interest: "entryInterest",
+  fee: "entryFee",
+};
+
+type FeePreset = { kind: FeeKind | null; amount: number | null; label: string };
+
 const MOVEMENT: EntryMode[] = ["transfer", "withdrawal", "deposit"];
+
+/** The fee channel follows the typed amount unless the member entered via a quick action. */
+function inferFeeKind(
+  value: number,
+  quickKind: FeeKind | null,
+  presets: FeePreset[],
+): FeeKind | null {
+  if (!(value > 0)) return null;
+  if (quickKind) return quickKind;
+  return (
+    presets.find((p) => p.kind !== null && p.kind !== "other" && p.amount === value)?.kind ??
+    "other"
+  );
+}
 
 type Props = {
   open: boolean;
@@ -93,6 +116,8 @@ type Props = {
 export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Props) {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const { categoryLabel } = useLabels();
+  const titleOf = (m: EntryMode) => t(TITLE_KEY[m]);
   const refresh = useRefreshMoney();
   const accountsQuery = useAccounts(user?.id);
   const { data: accounts } = accountsQuery;
@@ -115,6 +140,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   const [amount, setAmount] = useState(0);
   const [fee, setFee] = useState(0);
   const [feeKind, setFeeKind] = useState<FeeKind | null>(null);
+  const [quickKind, setQuickKind] = useState<FeeKind | null>(null);
   const [tax, setTax] = useState(0);
   const [categoryId, setCategoryId] = useState<string>("");
   const [date, setDate] = useState(todayISO());
@@ -154,6 +180,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       setAmount(entry.amount);
       setFee(entry.fee);
       setFeeKind((entry.feeKind as FeeKind | null | undefined) ?? null);
+      setQuickKind(null);
       setTax(entry.tax ?? 0);
       setCategoryId(entry.categoryId ?? "");
       setDate(entry.date);
@@ -166,6 +193,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       setAmount(0);
       setFee(0);
       setFeeKind(null);
+      setQuickKind(null);
       setTax(0);
       setCategoryId("");
       setDate(todayISO());
@@ -189,7 +217,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   // Pick sensible defaults as soon as a mode is chosen.
   function pickMode(next: EntryMode, opts?: { feeKind?: FeeKind | null; toId?: string }) {
     setMode(next);
-    setFeeKind(opts?.feeKind ?? null);
+    setFeeKind(null);
+    setQuickKind(opts?.feeKind ?? null);
     setTax(0);
     const prefs = readEntryPrefs(user?.id);
     if (next === "withdrawal") {
@@ -236,9 +265,9 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       await refetchCategories();
       setCategoryId(created.id);
       setNewCategory("");
-      toast.success("Category added.");
+      toast.success(t("entryCategoryAdded"));
     } catch (error) {
-      toast.error(friendlyError(error, "Category could not be created."));
+      toast.error(friendlyError(error, t("entryCategoryFailed")));
     } finally {
       setAddingCategory(false);
     }
@@ -256,6 +285,25 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   });
   const hasFeeOnSameDay = feeCheckLedger.data?.some((e) => e.fee > 0) ?? false;
 
+  const feePresets: FeePreset[] =
+    mode === "withdrawal"
+      ? [
+          { kind: null, amount: 0, label: t("feePresetFree") },
+          { kind: "atm", amount: 7500, label: `${t("feePresetAtm")} Rp7.500` },
+          { kind: "other", amount: null, label: t("feePresetOther") },
+        ]
+      : [
+          { kind: null, amount: 0, label: t("feePresetFree") },
+          { kind: "bi_fast", amount: 2500, label: `${t("feePresetBiFast")} Rp2.500` },
+          { kind: "online", amount: 6500, label: `${t("feePresetOnline")} Rp6.500` },
+          { kind: "other", amount: null, label: t("feePresetOther") },
+        ];
+  function onFeeChange(value: number) {
+    setFee(value);
+    setFeeKind(inferFeeKind(value, quickKind, feePresets));
+  }
+  const missingAccounts = isMovement && (!fromId || !toId || fromId === toId);
+
   const sourceBalance = isMovement
     ? getAccountBalance(accounts, fromId)
     : getAccountBalance(accounts, accountId);
@@ -272,40 +320,40 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
     event.preventDefault();
     if (saving || !mode) return;
     if (!Number.isFinite(amount) || amount <= 0) {
-      toast.error("Enter an amount greater than zero.");
+      toast.error(t("entryErrAmount"));
       return;
     }
     if (!Number.isFinite(fee) || fee < 0) {
-      toast.error("Enter a valid nonnegative fee.");
+      toast.error(t("entryErrFee"));
       return;
     }
     if (isMovement) {
       if (!fromId || !toId) {
-        toast.error("Choose a source and destination account.");
+        toast.error(t("entryErrBothAccounts"));
         return;
       }
       if (fromId === toId) {
-        toast.error("Choose two different accounts.");
+        toast.error(t("entryErrDifferent"));
         return;
       }
       if (sourceShort) {
-        toast.error("Insufficient balance after reversing the original entry.");
+        toast.error(t("entryInsufficient"));
         return;
       }
     } else {
       if (!accountId) {
-        toast.error("Choose an account.");
+        toast.error(t("entryErrAccount"));
         return;
       }
       if ((mode === "expense" || mode === "income") && !categoryId) {
-        toast.error("Choose a category.");
+        toast.error(t("entryErrCategory"));
         return;
       }
     }
 
     setFormError("");
     if (!date || date > todayISO()) {
-      setFormError("Use a booked date through today (Jakarta time).");
+      setFormError(t("entryErrDate"));
       return;
     }
     setSaving(true);
@@ -318,7 +366,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
           fee,
           date,
           description: description.trim() || null,
-          feeKind: fee > 0 ? feeKind : null,
+          feeKind: fee > 0 ? (feeKind ?? inferFeeKind(fee, quickKind, feePresets)) : null,
         };
         if (entry) await updateTransfer(entry.id, payload);
         else await createTransfer(payload, requestId.current);
@@ -352,11 +400,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
         });
       }
       const refreshed = await refresh();
-      if (refreshed) toast.success(editing ? "Changes saved" : "Entry saved");
-      else
-        toast.warning(
-          "Entry saved. Some figures could not refresh; retry loading before relying on them.",
-        );
+      if (refreshed) toast.success(editing ? t("entrySavedChanges") : t("entrySaved"));
+      else toast.warning(t("entrySavedStale"));
       onOpenChange(false);
     } catch (error) {
       setFormError(friendlyError(error));
@@ -380,23 +425,23 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
         <DialogHeader>
           <DialogTitle>
             {editing
-              ? `Edit ${TITLE[mode ?? "expense"].toLowerCase()}`
+              ? t("entryEditTitle", { type: titleOf(mode ?? "expense").toLowerCase() })
               : mode
-                ? TITLE[mode]
-                : "What happened?"}
+                ? titleOf(mode)
+                : t("entryWhatHappened")}
           </DialogTitle>
           <DialogDescription>
             {mode
               ? isMovement
-                ? "Moving your own money never counts as income or expense — only the fee does."
-                : "Record it in a few taps. Date defaults to today (Jakarta)."
-              : "Pick what you want to record."}
+                ? t("entryMovementDesc")
+                : t("entryRecordDesc")
+              : t("entryPickWhat")}
           </DialogDescription>
         </DialogHeader>
 
         {accountsQuery.isError || categoryQuery.isError ? (
           <ErrorState
-            title="Entry options could not load"
+            title={t("entryLoadError")}
             retry={() => {
               void accountsQuery.refetch();
               void categoryQuery.refetch();
@@ -405,9 +450,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
         ) : accountsQuery.isPending || categoryQuery.isPending ? (
           <LoadingState />
         ) : active.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">
-            Add an account first, then you can record money here.
-          </p>
+          <p className="py-6 text-sm text-muted-foreground">{t("entryAddAccountFirst")}</p>
         ) : !mode ? (
           <div className="space-y-3 pb-1">
             <div className="grid gap-2">
@@ -422,8 +465,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                     <item.icon className="size-5" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{item.label}</span>
-                    <span className="block text-xs text-muted-foreground">{item.hint}</span>
+                    <span className="block text-sm font-semibold">{t(item.label)}</span>
+                    <span className="block text-xs text-muted-foreground">{t(item.hint)}</span>
                   </span>
                 </button>
               ))}
@@ -438,8 +481,8 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 >
                   <item.icon className="size-4 text-muted-foreground" />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium">{item.label}</span>
-                    <span className="block text-xs text-muted-foreground">{item.hint}</span>
+                    <span className="block text-sm font-medium">{t(item.label)}</span>
+                    <span className="block text-xs text-muted-foreground">{t(item.hint)}</span>
                   </span>
                 </button>
               ))}
@@ -472,13 +515,13 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 onClick={() => setMode(null)}
                 className="text-xs font-medium text-primary underline underline-offset-2"
               >
-                ← Change type
+                {t("entryChangeType")}
               </button>
             ) : null}
 
             <div className="space-y-2">
               <Label htmlFor="entry-amount" className="text-base">
-                Amount
+                {t("entryAmount")}
               </Label>
               <CurrencyInput
                 id="entry-amount"
@@ -492,11 +535,11 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="entry-from">
-                    {mode === "withdrawal" ? "Withdraw from" : "From account"}
+                    {mode === "withdrawal" ? t("entryWithdrawFrom") : t("entryFromAccount")}
                   </Label>
                   <Select value={fromId} onValueChange={setFromId}>
                     <SelectTrigger id="entry-from" className="!h-11 text-base">
-                      <SelectValue placeholder="Select" />
+                      <SelectValue placeholder={t("entrySelect")} />
                     </SelectTrigger>
                     <SelectContent>
                       {fromOptions.map((a) => (
@@ -509,11 +552,11 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="entry-to">
-                    {mode === "withdrawal" ? "Cash goes to" : "To account"}
+                    {mode === "withdrawal" ? t("entryCashGoesTo") : t("entryToAccount")}
                   </Label>
                   <Select value={toId} onValueChange={setToId}>
                     <SelectTrigger id="entry-to" className="!h-11 text-base">
-                      <SelectValue placeholder="Select" />
+                      <SelectValue placeholder={t("entrySelect")} />
                     </SelectTrigger>
                     <SelectContent>
                       {toOptions
@@ -530,11 +573,13 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
             ) : (
               <div className="space-y-2">
                 <Label htmlFor="entry-account">
-                  {mode === "income" || mode === "interest" ? "To account" : "From account"}
+                  {mode === "income" || mode === "interest"
+                    ? t("entryToAccount")
+                    : t("entryFromAccount")}
                 </Label>
                 <Select value={accountId} onValueChange={setAccountId}>
                   <SelectTrigger id="entry-account" className="!h-11 text-base">
-                    <SelectValue placeholder="Select" />
+                    <SelectValue placeholder={t("entrySelect")} />
                   </SelectTrigger>
                   <SelectContent>
                     {active.map((a) => (
@@ -549,28 +594,28 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
 
             {mode === "expense" || mode === "income" ? (
               <div className="space-y-2">
-                <Label htmlFor="entry-category">Category</Label>
+                <Label htmlFor="entry-category">{t("entryCategory")}</Label>
                 <Select value={categoryId} onValueChange={setCategoryId}>
                   <SelectTrigger id="entry-category" className="!h-11 text-base">
-                    <SelectValue placeholder="Choose a category" />
+                    <SelectValue placeholder={t("entryChooseCategory")} />
                   </SelectTrigger>
                   <SelectContent>
                     {visibleCategories.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.name}
+                        {categoryLabel(c.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <details className="pt-1">
                   <summary className="cursor-pointer py-2 text-xs font-medium text-primary">
-                    Add a new category
+                    {t("entryAddCategory")}
                   </summary>
                   <div className="mt-2 flex gap-2">
                     <Input
-                      aria-label="New category name"
+                      aria-label={t("entryNewCategoryName")}
                       className="h-10 text-sm"
-                      placeholder="Add your own category"
+                      placeholder={t("entryOwnCategory")}
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
                       onKeyDown={(e) => {
@@ -587,7 +632,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                       disabled={!newCategory.trim() || addingCategory}
                       onClick={() => void addCategory()}
                     >
-                      <Plus className="size-4" /> Add
+                      <Plus className="size-4" /> {t("entryAddButton")}
                     </Button>
                   </div>
                 </details>
@@ -598,60 +643,36 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
               <div className="space-y-2">
                 <Label htmlFor="entry-fee">
                   {mode === "withdrawal"
-                    ? "ATM fee"
+                    ? t("entryAtmFee")
                     : isMovement
-                      ? "Transfer fee"
-                      : "Additional fee"}
+                      ? t("entryTransferFee")
+                      : t("entryExtraFee")}
                 </Label>
-                <CurrencyInput id="entry-fee" value={fee} onValueChange={setFee} />
+                <CurrencyInput id="entry-fee" value={fee} onValueChange={onFeeChange} />
                 {isMovement && (
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {(mode === "withdrawal"
-                      ? [
-                          { kind: null as FeeKind | null, amount: 0, label: t("feePresetFree") },
-                          { kind: "atm" as FeeKind, amount: 7500, label: "ATM Rp7.500" },
-                          {
-                            kind: "other" as FeeKind,
-                            amount: null as number | null,
-                            label: t("feePresetOther"),
-                          },
-                        ]
-                      : [
-                          { kind: null as FeeKind | null, amount: 0, label: t("feePresetFree") },
-                          {
-                            kind: "bi_fast" as FeeKind,
-                            amount: 2500,
-                            label: `${t("feePresetBiFast")} Rp2.500`,
-                          },
-                          {
-                            kind: "online" as FeeKind,
-                            amount: 6500,
-                            label: `${t("feePresetOnline")} Rp6.500`,
-                          },
-                          {
-                            kind: "other" as FeeKind,
-                            amount: null as number | null,
-                            label: t("feePresetOther"),
-                          },
-                        ]
-                    ).map((preset) => {
+                    {feePresets.map((preset) => {
                       const isActive =
-                        preset.amount !== null
-                          ? fee === preset.amount && feeKind === preset.kind
-                          : feeKind === preset.kind;
+                        preset.kind === null
+                          ? fee === 0
+                          : preset.amount === null
+                            ? fee > 0 && feeKind === preset.kind
+                            : fee === preset.amount && feeKind === preset.kind;
                       return (
                         <button
                           key={preset.kind ?? "free"}
                           type="button"
+                          aria-pressed={isActive}
                           onClick={() => {
+                            setQuickKind(null);
                             if (preset.amount !== null) setFee(preset.amount);
-                            setFeeKind(preset.kind);
+                            setFeeKind(preset.amount === 0 ? null : preset.kind);
                           }}
                           className={cn(
-                            "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                            "min-h-8 rounded-full border-2 px-3 py-1 text-xs font-bold transition-colors",
                             isActive
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border hover:border-primary/50 hover:bg-muted",
+                              ? "border-black bg-primary text-primary-foreground"
+                              : "border-black bg-white hover:bg-muted",
                           )}
                         >
                           {preset.label}
@@ -662,7 +683,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="entry-date">Date</Label>
+                <Label htmlFor="entry-date">{t("entryDate")}</Label>
                 <Input
                   id="entry-date"
                   type="date"
@@ -701,56 +722,62 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="entry-desc">Note</Label>
+              <Label htmlFor="entry-desc">{t("entryNote")}</Label>
               <Input
                 id="entry-desc"
                 className="h-11 text-base"
-                placeholder="Optional — e.g. Lunch with friends"
+                placeholder={t("entryNotePlaceholder")}
                 maxLength={500}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
 
-            {hidden && (
-              <p className="text-xs text-muted-foreground">
-                Display privacy is on. Values you are entering and this preview remain visible.
+            {hidden && <p className="text-xs text-muted-foreground">{t("entryPrivacyNote")}</p>}
+            {missingAccounts && !toId ? (
+              <p role="status" className="text-xs font-bold text-destructive">
+                {t("entryChooseDestination")}
               </p>
-            )}
+            ) : null}
             {/* Review summary */}
             <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Review {TITLE[mode].toLowerCase()}
+                {t("entryReview", { type: titleOf(mode).toLowerCase() })}
               </p>
               {isMovement ? (
                 <dl className="space-y-1">
-                  <Row label="Route" value={`${nameOf(fromId)} → ${nameOf(toId)}`} />
+                  <Row label={t("entryRoute")} value={`${nameOf(fromId)} → ${nameOf(toId)}`} />
                   <Row
-                    label={mode === "withdrawal" ? "Cash received" : "Amount"}
+                    label={mode === "withdrawal" ? t("entryCashReceived") : t("entryAmount")}
                     value={formatIDR(amount)}
                   />
-                  <Row label="Fee" value={formatIDR(fee)} />
+                  <Row label={t("entryFeeRow")} value={formatIDR(fee)} />
                   <Row
-                    label={`${nameOf(fromId)} reduction`}
+                    label={t("entryReduction", { name: nameOf(fromId) })}
                     value={formatIDR(addAmounts(amount, fee))}
                   />
-                  <Row label={`${nameOf(toId)} increase`} value={formatIDR(amount)} />
                   <Row
-                    label={mode === "withdrawal" ? "Actual money lost" : "Total money impact"}
-                    value={fee > 0 ? `−${formatIDR(fee)}` : "Unchanged"}
+                    label={t("entryIncrease", { name: nameOf(toId) })}
+                    value={formatIDR(amount)}
+                  />
+                  <Row
+                    label={mode === "withdrawal" ? t("entryActualLost") : t("entryTotalImpact")}
+                    value={fee > 0 ? `−${formatIDR(fee)}` : t("entryUnchanged")}
                     strong
                   />
                 </dl>
               ) : (
                 <dl className="space-y-1">
-                  <Row label="Account" value={nameOf(accountId)} />
-                  <Row label="Amount" value={formatIDR(amount)} />
+                  <Row label={t("entryAccountRow")} value={nameOf(accountId)} />
+                  <Row label={t("entryAmount")} value={formatIDR(amount)} />
                   {mode === "interest" && tax > 0 && (
                     <Row label={t("interestTaxLabel")} value={`−${formatIDR(tax)}`} />
                   )}
-                  <Row label="Fee" value={formatIDR(fee)} />
+                  <Row label={t("entryFeeRow")} value={formatIDR(fee)} />
                   <Row
-                    label={mode === "interest" && tax > 0 ? t("netReceived") : "Total money impact"}
+                    label={
+                      mode === "interest" && tax > 0 ? t("netReceived") : t("entryTotalImpact")
+                    }
                     value={
                       mode === "income" || mode === "interest"
                         ? formatSignedIDR(addAmounts(amount, -fee, -tax))
@@ -761,11 +788,11 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 </dl>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                Current source balance: <Money value={sourceBalance} />
+                {t("entrySourceBalance")} <Money value={sourceBalance} />
               </p>
               {sourceShort ? (
                 <p role="alert" className="mt-1 text-xs font-medium text-destructive">
-                  Insufficient balance after reversing the original entry.
+                  {t("entryInsufficient")}
                 </p>
               ) : null}
             </div>
@@ -777,18 +804,20 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 className="h-12 min-w-0 flex-1 px-3"
                 onClick={() => onOpenChange(false)}
               >
-                Cancel
+                {t("entryCancel")}
               </Button>
               <Button
                 type="submit"
                 className="h-12 min-w-0 flex-1 px-3"
-                disabled={saving || !Number.isFinite(amount) || !Number.isFinite(fee)}
+                disabled={
+                  saving || !Number.isFinite(amount) || !Number.isFinite(fee) || missingAccounts
+                }
               >
                 {saving
-                  ? "Saving…"
+                  ? t("entrySaving")
                   : editing
-                    ? "Save changes"
-                    : `Save ${TITLE[mode].toLowerCase()}`}
+                    ? t("entrySaveChanges")
+                    : t("entrySaveType", { type: titleOf(mode).toLowerCase() })}
               </Button>
             </div>
           </form>

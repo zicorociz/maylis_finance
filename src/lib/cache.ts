@@ -1,5 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
-export const MONEY_QUERY_ROOTS = ["accounts", "ledger", "ledger-pages", "dashboard"] as const;
+export const MONEY_QUERY_ROOTS = [
+  "accounts",
+  "ledger",
+  "ledger-pages",
+  "dashboard",
+  "reconciliation",
+  "fee-leak",
+] as const;
 export async function refreshMoneyQueries(client: QueryClient): Promise<boolean> {
   const results = await Promise.allSettled(
     MONEY_QUERY_ROOTS.map((root) =>

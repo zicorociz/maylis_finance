@@ -66,3 +66,25 @@ Create requests require a UUID idempotency key. The key is bound to member, oper
 History filtering/search executes inside `ledger_page` before pagination. Cursor order is date, creation timestamp, ID, kind (descending). Search covers the full owned dataset, including descriptions, categories and accounts. Concurrent edits can change ordering; refresh restarts the result set. Pagination is not a long-lived database snapshot.
 
 All financial mutations await invalidation/refetch of account balances, ledger, paginated history and every dashboard period. Inactive cached periods are marked stale and reload on use. A committed mutation followed by a failed refresh is reported as saved with a refresh warning, rather than being retried as a new write. API errors have retry views; unknown balances never render as zero.
+
+## Reconciliation and the bank-fee leak report (Step 2)
+
+`reconcile_account` compares a balance the member typed from their banking app with the balance the ledger computes **as of the same booked date** (end-of-day, Asia/Jakarta, all movements up to and including that date). If the gap is nonzero, the server inserts one permanent, signed `balance_adjustments` row and records an `account_reconciliations` row linked to it; a zero gap records only the check. The browser never computes the authoritative gap: it shows a server preview (`account_balance_as_of`) and sends it as `p_expected_computed`, so a ledger that changed in the meantime is rejected instead of silently adjusted.
+
+- A reconciliation correction is **not income and not spending**. It changes the balance but is excluded from period flows, like any dated correction. Because it locks history, ordinary history rules and the non-negative end-of-day rule still apply to every affected day.
+- A zero gap proves the typed figure equals the ledger. It is **not bank verification**: Maylis is not connected to any bank and the figure is user-entered. The UI says so.
+- Reconciliations cannot be edited or deleted. Fix a wrong one with another reconciliation or a reasoned manual correction.
+- Create requests use the standard UUID idempotency key and replay receipt.
+
+`fee_leak_report` aggregates bank costs independently from the base tables over a requested range, optionally for one account: monthly admin postings, per-transaction fees and transfer fees (`fee_kind`), attributed to the charged account (`fee_account_id`, else the source account) and grouped by institution name (case-insensitive, falling back to the account name). Archived accounts are included. Interest tax (PPh) is reported separately and is **excluded** from the fee total. The projection uses the average of up to three complete months after the first month of data (`average_Nm`), otherwise month-to-date extrapolated (`month_to_date`); it is an estimate, never a ledger value. Response mapping rejects a report whose per-bank or per-kind sums do not equal its total.
+
+## Plans: Free and Lifetime Pro (Step 3)
+
+The plan is `public.profiles.plan` (`free` | `pro`). Browsers can read it but cannot write it: `profiles` has no write grant for API roles, and `public.grant_pro` is executable by `service_role` only. A grant is idempotent per unique `reference`, recorded in `private.plan_grants` (source `payment`, `manual` or `grandfather`), and a reference can never be reused for another member. Plans never change ledger rules, balances or history; they only gate features.
+
+- **Free:** unlimited entries, transfers with fees, manual reconciliation, up to **3 accounts** (archived accounts count; deleting an unused account frees a slot). The fee-leak report returns only the current-month total with `locked: true` and no per-bank or per-channel detail and no projection. Automatic monthly admin-fee schedules cannot be created.
+- **Pro:** unlimited accounts, automatic admin fees, the full fee-leak report with projection.
+- The limits are database triggers (`accounts_free_limit`, `fee_schedules_pro_only`) and the `fee_leak_report` wrapper, so they hold for every client. The UI only explains them (`UpgradeCard`); an unknown plan never blocks a form, the server decides.
+- Every profile that existed when migration `20261213000000_lifetime_pro.sql` ran was grandfathered to Pro with an audit record. Later signups start on Free.
+- Payment: the browser never holds a payment secret and never sets a plan. `create-checkout` (authenticated Edge Function) creates a Midtrans Snap order whose id embeds the member id; `payment-webhook` verifies Midtrans' SHA-512 `signature_key`, requires a settled (or accepted capture) IDR payment for exactly `PRO_PRICE_IDR`, then calls `grant_pro`. A failure returns 5xx so the provider retries; replays are harmless.
+- The service worker caches static assets only. It never caches HTML documents, API, RPC or any financial response.

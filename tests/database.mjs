@@ -41,10 +41,11 @@ async function role(u, r = "authenticated") {
 async function owner() {
   await db.exec("RESET ROLE");
 }
-async function provision(u, s = "active") {
+async function provision(u, s = "active", plan = "pro") {
   await owner();
   await role(null, "service_role");
   await q("select public.provision_access($1,$2,$3)", [u, s, randomUUID()]);
+  if (plan === "pro") await q("select public.grant_pro($1,$2)", [u, "test:" + randomUUID()]);
   await role(u);
 }
 async function fixture(balance = 1000) {
@@ -470,6 +471,25 @@ await feeTests({
   rejects,
   today,
 });
+const { reconciliationTests } = await import("./database-reconciliation.mjs");
+await reconciliationTests({
+  test,
+  fixture,
+  q,
+  scalar,
+  role,
+  owner,
+  provision,
+  account,
+  entry,
+  tx,
+  tr,
+  balance,
+  rejects,
+  today,
+});
+const { proTests } = await import("./database-pro.mjs");
+await proTests({ test, fixture, q, scalar, role, owner, provision, account, rejects });
 const { permissionTests } = await import("./database-permissions.mjs");
 await permissionTests({
   test,

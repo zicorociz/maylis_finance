@@ -13,16 +13,19 @@ import {
   useAccounts,
   useCategories,
   useLedgerPages,
-  FLAVOR_LABEL,
   type LedgerEntry,
   type LedgerKindFilter,
 } from "@/lib/finance";
 import { todayISO } from "@/lib/money";
+import { useLabels } from "@/lib/labels";
+import { useLanguage } from "@/lib/i18n";
 export const Route = createFileRoute("/app/transactions")({
   component: History,
   head: () => ({ meta: [{ title: "Activity · Maylis Finance" }] }),
 });
 function History() {
+  const { t } = useLanguage();
+  const { flavorLabel, categoryLabel } = useLabels();
   const { user } = useAuth();
   const accounts = useAccounts(user?.id),
     categories = useCategories();
@@ -54,10 +57,7 @@ function History() {
   return (
     <>
       <div className="page-heading">
-        <PageHeader
-          title="Every little move."
-          description="Your complete money story, one entry at a time."
-        />
+        <PageHeader title={t("txTitle")} description={t("txDesc")} />
         <Button
           onClick={() => {
             setEditing(null);
@@ -65,7 +65,7 @@ function History() {
           }}
         >
           <Plus size={17} />
-          Add entry
+          {t("navAddEntry")}
         </Button>
       </div>
       <section className="card-surface mb-6 p-4 sm:p-5">
@@ -74,8 +74,8 @@ function History() {
             <Search className="absolute left-3.5 top-3.5 size-4 text-muted-foreground" />
             <Input
               className="h-11 pl-10"
-              aria-label="Search all activity"
-              placeholder="Search notes, accounts or categories"
+              aria-label={t("txSearchLabel")}
+              placeholder={t("txSearchPlaceholder")}
               maxLength={120}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -83,28 +83,28 @@ function History() {
           </div>
           <Button variant="outline" aria-expanded={filters} onClick={() => setFilters((v) => !v)}>
             <SlidersHorizontal size={16} />
-            <span className="hidden sm:inline">Filters</span>
+            <span className="hidden sm:inline">{t("txFilters")}</span>
           </Button>
         </div>
         {filters && (
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Filter label="Account" id="history-account">
+            <Filter label={t("txAccount")} id="history-account">
               <select
                 id="history-account"
                 className="native-select"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
               >
-                <option value="">All accounts</option>
+                <option value="">{t("txAllAccounts")}</option>
                 {accounts.data?.map((a) => (
                   <option key={a.account_id} value={a.account_id}>
                     {a.name}
-                    {a.is_active ? "" : " · Archived"}
+                    {a.is_active ? "" : t("txArchivedSuffix")}
                   </option>
                 ))}
               </select>
             </Filter>
-            <Filter label="Entry type" id="history-type">
+            <Filter label={t("txEntryType")} id="history-type">
               <select
                 id="history-type"
                 className="native-select"
@@ -114,30 +114,41 @@ function History() {
                   setCategoryId("");
                 }}
               >
-                <option value="all">All types</option>
-                {Object.entries(FLAVOR_LABEL).map(([v, label]) => (
+                <option value="all">{t("txAllTypes")}</option>
+                {(
+                  [
+                    "income",
+                    "expense",
+                    "interest",
+                    "fee",
+                    "transfer",
+                    "withdrawal",
+                    "deposit",
+                    "adjustment",
+                  ] as const
+                ).map((v) => (
                   <option key={v} value={v}>
-                    {label}
+                    {flavorLabel(v)}
                   </option>
                 ))}
               </select>
             </Filter>
-            <Filter label="Category" id="history-category">
+            <Filter label={t("txCategory")} id="history-category">
               <select
                 id="history-category"
                 className="native-select"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
               >
-                <option value="">All categories</option>
+                <option value="">{t("txAllCategories")}</option>
                 {categories.data?.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {categoryLabel(c.name)}
                   </option>
                 ))}
               </select>
             </Filter>
-            <Filter label="From" id="history-from">
+            <Filter label={t("txFrom")} id="history-from">
               <Input
                 id="history-from"
                 type="date"
@@ -146,7 +157,7 @@ function History() {
                 onChange={(e) => setFrom(e.target.value)}
               />
             </Filter>
-            <Filter label="Through" id="history-to">
+            <Filter label={t("txThrough")} id="history-to">
               <Input
                 id="history-to"
                 type="date"
@@ -167,16 +178,16 @@ function History() {
                 setTo("");
               }}
             >
-              Reset filters
+              {t("txReset")}
             </Button>
           </div>
         )}
       </section>
       {!validRange ? (
-        <p role="alert">The end date must be on or after the start date.</p>
+        <p role="alert">{t("txRangeInvalid")}</p>
       ) : accounts.isError || categories.isError || ledger.isError ? (
         <ErrorState
-          title="Activity could not load"
+          title={t("txLoadError")}
           retry={() => {
             void accounts.refetch();
             void categories.refetch();
@@ -189,8 +200,8 @@ function History() {
         <>
           <p className="mb-3 text-xs text-muted-foreground">
             {ledger.isFetching
-              ? "Updating activity…"
-              : `${entries?.length ?? 0} entries loaded · Newest first · Jakarta dates`}
+              ? t("txUpdating")
+              : t("txLoaded", { n: String(entries?.length ?? 0) })}
           </p>
           <LedgerList
             entries={entries ?? []}
@@ -202,12 +213,8 @@ function History() {
             }}
             emptyState={
               <EmptyStateCard
-                title={search ? "No matches this time" : "A fresh page in your story"}
-                description={
-                  search
-                    ? "Try another word or adjust your filters. Search covers your complete history."
-                    : "Add your first entry, or widen the date range."
-                }
+                title={search ? t("txNoMatch") : t("txFresh")}
+                description={search ? t("txNoMatchBody") : t("txFreshBody")}
               />
             }
           />
@@ -218,7 +225,7 @@ function History() {
               disabled={ledger.isFetchingNextPage}
               onClick={() => void ledger.fetchNextPage()}
             >
-              {ledger.isFetchingNextPage ? "Loading…" : "Load more activity"}
+              {ledger.isFetchingNextPage ? t("txLoading") : t("txLoadMore")}
             </Button>
           )}
         </>

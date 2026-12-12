@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resendSignupCode, signUpWithEmail, useAuth, verifySignupOtp } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/register")({
   ssr: false,
@@ -32,6 +33,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 function RegisterPage() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const { session, loading } = useAuth();
   const [step, setStep] = useState<Step>("form");
   const [fullName, setFullName] = useState("");
@@ -63,13 +65,11 @@ function RegisterPage() {
     if (submitting) return;
     setFormError("");
     if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+      toast.error(t("regPasswordShort"));
       return;
     }
     if (password !== confirmPassword) {
-      setFormError(
-        "Konfirmasi password tidak sama dengan password. Ketik ulang dengan persis sama.",
-      );
+      setFormError(t("regMismatchError"));
       confirmRef.current?.focus();
       return;
     }
@@ -79,9 +79,7 @@ function RegisterPage() {
     );
     setSubmitting(false);
     if (error) {
-      setFormError(
-        "This request could not be completed. Check your details and connection, then try again.",
-      );
+      setFormError(t("regGenericError"));
       return;
     }
     if (!data.session) {
@@ -91,7 +89,7 @@ function RegisterPage() {
       setStep("verify");
       return;
     }
-    toast.success("Account created");
+    toast.success(t("regCreated"));
     navigate({ to: "/app", replace: true });
   }
 
@@ -100,7 +98,7 @@ function RegisterPage() {
     if (verifying) return;
     setOtpError("");
     if (otp.length !== OTP_LENGTH) {
-      setOtpError(`Masukkan ${OTP_LENGTH} digit kode dari emailmu.`);
+      setOtpError(t("regOtpTooShort"));
       return;
     }
     setVerifying(true);
@@ -110,12 +108,10 @@ function RegisterPage() {
     }));
     setVerifying(false);
     if (error) {
-      setOtpError(
-        "Kode belum bisa diverifikasi. Pastikan 6 digitnya benar dan belum kedaluwarsa, atau kirim ulang kode baru.",
-      );
+      setOtpError(t("regOtpInvalid"));
       return;
     }
-    toast.success("Email terverifikasi. Akunmu sudah aktif.");
+    toast.success(t("regVerified"));
     navigate({ to: data.session ? "/app" : "/login", replace: true });
   }
 
@@ -127,10 +123,10 @@ function RegisterPage() {
     }));
     setResending(false);
     if (error) {
-      toast.error("Kode belum bisa dikirim ulang. Tunggu sebentar lalu coba lagi.");
+      toast.error(t("regResendFail"));
       return;
     }
-    toast.success(`Kode baru dikirim ke ${email.trim()}.`);
+    toast.success(t("regResent", { email: email.trim() }));
     setOtp("");
     setOtpError("");
     setCooldown(RESEND_COOLDOWN_SECONDS);
@@ -139,8 +135,8 @@ function RegisterPage() {
   if (step === "verify") {
     return (
       <AuthLayout
-        title="Verifikasi Kode Email"
-        description={`Kami telah mengirimkan kode verifikasi ke ${email.trim()}. Masukkan kode tersebut di bawah ini untuk mengaktifkan akunmu.`}
+        title={t("regVerifyTitle")}
+        description={t("regVerifyDesc", { email: email.trim() })}
       >
         <form onSubmit={onVerify} className="space-y-5" noValidate>
           {otpError && (
@@ -152,7 +148,7 @@ function RegisterPage() {
             </p>
           )}
           <div className="space-y-2">
-            <Label htmlFor="otp">Kode OTP (6 digit)</Label>
+            <Label htmlFor="otp">{t("regOtpLabel")}</Label>
             <Input
               id="otp"
               inputMode="numeric"
@@ -170,7 +166,7 @@ function RegisterPage() {
             className="w-full"
             disabled={verifying || otp.length !== OTP_LENGTH}
           >
-            {verifying ? "Memverifikasi…" : "Verifikasi & Masuk"}
+            {verifying ? t("regVerifying") : t("regVerifyButton")}
           </Button>
         </form>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -183,23 +179,23 @@ function RegisterPage() {
             onClick={onResend}
           >
             {resending
-              ? "Mengirim…"
+              ? t("regResending")
               : cooldown > 0
-                ? `Kirim ulang kode (${cooldown} dtk)`
-                : "Kirim ulang kode"}
+                ? t("regResendWait", { n: cooldown })
+                : t("regResend")}
           </Button>
           <Button variant="link" size="sm" className="h-10" asChild>
-            <Link to="/login">Kembali ke Login</Link>
+            <Link to="/login">{t("regBackToLogin")}</Link>
           </Button>
         </div>
         <p className="mt-4 text-xs font-medium text-[#222222]">
-          Belum ada email? Cek folder spam. Salah alamat email?{" "}
+          {t("regNoEmail")}{" "}
           <button
             type="button"
             className="font-bold text-[#111111] underline"
             onClick={() => setStep("form")}
           >
-            Ubah email
+            {t("regEditEmail")}
           </button>
         </p>
       </AuthLayout>
@@ -208,13 +204,13 @@ function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      description="Create your account, then confirm your email with a 6-digit code."
+      title={t("regTitle")}
+      description={t("regDesc")}
       footer={
         <>
-          Already have an account?{" "}
+          {t("regHaveAccount")}{" "}
           <Link to="/login" className="font-bold text-[#111111] hover:underline">
-            Log in
+            {t("regLogIn")}
           </Link>
         </>
       }
@@ -229,7 +225,7 @@ function RegisterPage() {
           </p>
         )}
         <div className="space-y-2">
-          <Label htmlFor="fullName">Full name</Label>
+          <Label htmlFor="fullName">{t("regFullName")}</Label>
           <Input
             id="fullName"
             autoComplete="name"
@@ -241,7 +237,7 @@ function RegisterPage() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("regEmail")}</Label>
           <Input
             id="email"
             type="email"
@@ -253,7 +249,7 @@ function RegisterPage() {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t("regPassword")}</Label>
           <Input
             id="password"
             type="password"
@@ -261,11 +257,11 @@ function RegisterPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters"
+            placeholder={t("regPasswordPlaceholder")}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirmPassword">Confirm Password</Label>
+          <Label htmlFor="confirmPassword">{t("regConfirm")}</Label>
           <Input
             id="confirmPassword"
             ref={confirmRef}
@@ -274,18 +270,18 @@ function RegisterPage() {
             required
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Type the same password again"
+            placeholder={t("regConfirmPlaceholder")}
             aria-invalid={mismatch ? true : undefined}
             aria-describedby={mismatch ? "confirmPassword-error" : undefined}
           />
           {mismatch && (
             <p id="confirmPassword-error" className="text-sm font-semibold text-destructive">
-              Password dan konfirmasi belum sama.
+              {t("regMismatchInline")}
             </p>
           )}
         </div>
         <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? "Creating account…" : "Create account"}
+          {submitting ? t("regSubmitting") : t("regSubmit")}
         </Button>
       </form>
     </AuthLayout>

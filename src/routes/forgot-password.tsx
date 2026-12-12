@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sendPasswordReset } from "@/lib/auth";
+import { useLanguage } from "@/lib/i18n";
 
 export const Route = createFileRoute("/forgot-password")({
   ssr: false,
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/forgot-password")({
 });
 
 function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -36,9 +38,7 @@ function ForgotPasswordPage() {
     }));
     setSubmitting(false);
     if (error) {
-      setFormError(
-        "This request could not be completed. Check your details and connection, then try again.",
-      );
+      setFormError(t("authRequestFail"));
       return;
     }
     setSent(true);
@@ -46,12 +46,9 @@ function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <AuthLayout
-        title="Check your email"
-        description={`If an account exists for ${email}, we've sent a link to reset your password.`}
-      >
+      <AuthLayout title={t("forgotSentTitle")} description={t("forgotSentDesc", { email })}>
         <Button className="w-full" asChild>
-          <Link to="/login">Back to login</Link>
+          <Link to="/login">{t("backToLogin")}</Link>
         </Button>
       </AuthLayout>
     );
@@ -59,11 +56,11 @@ function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Forgot your password?"
-      description="Enter your email and we'll send you a reset link."
+      title={t("forgotTitle")}
+      description={t("forgotDesc")}
       footer={
         <Link to="/login" className="font-bold text-[#111111] hover:underline">
-          Back to login
+          {t("backToLogin")}
         </Link>
       }
     >
@@ -74,18 +71,18 @@ function ForgotPasswordPage() {
           </p>
         )}
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("authEmail")}</Label>
           <Input
             id="email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@email.com"
+            placeholder={t("authEmailPlaceholder")}
           />
         </div>
         <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? "Sending…" : "Send reset link"}
+          {submitting ? t("forgotSending") : t("forgotSubmit")}
         </Button>
       </form>
     </AuthLayout>

@@ -20,11 +20,13 @@ import { Input } from "@/components/ui/input";
 import { LedgerList } from "@/components/ledger-list";
 import { EntryDialog } from "@/components/entry-dialog";
 import { QuickHub } from "@/components/quick-hub";
+import { FeeLeakCard } from "@/components/fee-leak-card";
 import { AccountDialog } from "@/components/account-dialog";
 import { LoadingState, ErrorState, EmptyStateCard } from "@/components/query-state";
 import { useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
-import { useAccounts, useCategories, useLedger, type LedgerEntry } from "@/lib/finance";
+import { useAccounts, useCategories, useFeeLeak, useLedger, type LedgerEntry } from "@/lib/finance";
+import { currentMonthRange } from "@/lib/fee-leak";
 import {
   useDashboard,
   periodRange,
@@ -35,6 +37,7 @@ import {
 import { Money, usePrivacy } from "@/lib/privacy";
 import { formatIDR, formatDateID, todayISO, addAmounts } from "@/lib/money";
 import { useLanguage, LanguageToggle, type TranslationKey } from "@/lib/i18n";
+import { useLabels } from "@/lib/labels";
 
 export const Route = createFileRoute("/app/")({
   component: Overview,
@@ -43,6 +46,7 @@ export const Route = createFileRoute("/app/")({
 
 function Overview() {
   const { t, lang } = useLanguage();
+  const { categoryLabel } = useLabels();
   const { user } = useAuth();
   const profile = useProfile(user?.id);
   const accounts = useAccounts(user?.id),
@@ -50,6 +54,8 @@ function Overview() {
     ledger = useLedger(user?.id, { limit: 5 });
   const [period, setPeriod] = useState<Period>(() => periodRange("this-month"));
   const summary = useDashboard(user?.id, period);
+  const monthRange = useMemo(() => currentMonthRange(), []);
+  const feeTeaser = useFeeLeak(user?.id, monthRange);
   const { hidden } = usePrivacy();
   const [entryOpen, setEntryOpen] = useState(false),
     [accountOpen, setAccountOpen] = useState(false),
@@ -86,6 +92,11 @@ function Overview() {
           status={summary.data ? "ready" : summary.isError ? "error" : "loading"}
           onAddEntry={add}
           onOpenDashboard={() => setViewMode("dashboard")}
+          feeTeaser={
+            feeTeaser.data
+              ? { total: feeTeaser.data.total, annual: feeTeaser.data.projection?.annual }
+              : undefined
+          }
         />
         <EntryDialog open={entryOpen} onOpenChange={setEntryOpen} entry={editing} />
         <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
@@ -258,6 +269,7 @@ function Overview() {
             />
             <Metric label={t("fees")} amount={summary.data.fees} hint={t("feesHint")} />
           </section>
+          <FeeLeakCard />
           <div className="dashboard-columns">
             <section className="card-surface p-5 sm:p-6">
               <div className="section-heading">
@@ -338,7 +350,7 @@ function Overview() {
                   {summary.data.spendingByCategory.slice(0, 5).map((c, i) => (
                     <div key={c.category_id ?? "none"}>
                       <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-                        <span className="truncate font-medium">{c.name}</span>
+                        <span className="truncate font-medium">{categoryLabel(c.name)}</span>
                         <Money value={c.total} />
                       </div>
                       <div className="h-3 overflow-hidden rounded-full border-2 border-black bg-white">

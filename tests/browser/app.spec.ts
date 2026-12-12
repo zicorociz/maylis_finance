@@ -223,11 +223,14 @@ test("Accounts archive and restore preserve wealth", async ({ browser }) => {
     await f.close();
   }
 });
-test("Dated correction is recorded and opening stays unchanged", async ({ browser }) => {
+test("Manual correction stays available as an advanced option and opening stays unchanged", async ({
+  browser,
+}) => {
   const f = await fixture(browser);
   try {
     await f.page.goto("/app/accounts/" + f.ids.a);
-    await f.page.getByRole("button", { name: "Balance correction", exact: true }).click();
+    await f.page.getByTestId("open-reconcile").click();
+    await f.page.getByRole("button", { name: "Manual correction (advanced)" }).click();
     await f.page.locator("#correction-amount").fill("-125.50");
     await f.page.locator("#correction-reason").fill("Reconciled against statement");
     await f.page.getByRole("button", { name: "Record correction" }).click();
@@ -312,7 +315,7 @@ test("Read error is explicit, never successful zero; retry recovers", async ({ b
   const f = await fixture(browser, options);
   try {
     await f.page.goto("/app");
-    await expect(f.page.getByTestId("hub-total-money")).toHaveText("Total belum bisa dimuat");
+    await expect(f.page.getByTestId("hub-total-money")).toHaveText("Total could not load");
     await expect(f.page.getByTestId("hub-total-money")).not.toContainText("Rp0");
     await openDashboard(f.page);
     await expect(f.page.getByRole("heading", { name: "Your data is unavailable" })).toBeVisible();
@@ -480,7 +483,7 @@ test("Quick hub: two big actions, dashboard toggle and back button", async ({ br
   const f = await fixture(browser);
   try {
     await f.page.goto("/app");
-    await expect(f.page.getByRole("heading", { name: /^Halo, / })).toBeVisible();
+    await expect(f.page.getByRole("heading", { name: /^Hi, / })).toBeVisible();
     await expect(f.page.getByTestId("hub-total-money")).toHaveText("Rp12.150.000");
     await expect(f.page.getByTestId("total-wealth")).toHaveCount(0);
 
@@ -499,14 +502,194 @@ test("Quick hub: two big actions, dashboard toggle and back button", async ({ br
     await expect(f.page.getByText("Recent activity")).toBeVisible();
 
     // The dashboard keeps a quick "Isi Data" action ...
-    await f.page.getByRole("button", { name: "Isi Data", exact: true }).click();
+    await f.page.getByRole("button", { name: "Add Data", exact: true }).click();
     await expect(f.page.getByRole("dialog")).toBeVisible();
     await f.page.getByRole("button", { name: "Close", exact: true }).click();
 
     // ... and a way back to the hub.
-    await f.page.getByRole("button", { name: "Kembali ke Menu Cepat" }).click();
+    await f.page.getByRole("button", { name: "Back to Quick Hub" }).click();
     await expect(f.page.getByTestId("hub-open-dashboard")).toBeVisible();
     await expect(f.page.getByTestId("total-wealth")).toHaveCount(0);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Quick hub speaks Indonesian by default and every hub string is translated", async ({
+  browser,
+}) => {
+  const f = await fixture(browser, { lang: "id" });
+  try {
+    await f.page.goto("/app");
+    await expect(f.page.getByRole("heading", { name: /^Halo, Alya/ })).toBeVisible();
+    await expect(f.page.getByText("Mau ngapain hari ini?")).toBeVisible();
+    await expect(f.page.getByText("Isi Data Baru")).toBeVisible();
+    await expect(f.page.getByText("Buka Rincian Dashboard")).toBeVisible();
+    await f.page.getByTestId("hub-add-entry").click();
+    await expect(f.page.getByRole("button", { name: "Pengeluaran Uang keluar" })).toBeVisible();
+    await expect(
+      f.page.getByRole("button", { name: "Tarik Tunai Ambil tunai dari ATM" }),
+    ).toBeVisible();
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+test("Reconcile: server previews the gap, saves it, and the badge and history update", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.goto("/app/accounts/" + f.ids.a);
+    await f.page.getByTestId("open-reconcile").click();
+    await f.page.locator("#recon-statement").fill("3999000");
+    await expect(f.page.getByTestId("reconcile-gap")).toBeVisible();
+    await f.page.getByRole("button", { name: "Match & save" }).click();
+    await expect(f.page.getByTestId("reconcile-result")).toBeVisible();
+    await f.page.getByRole("button", { name: "Done" }).click();
+    await expect(f.page.getByTestId("reconcile-history")).toBeVisible();
+    await expect(f.page.getByTestId("reconcile-badge").first()).toBeVisible();
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Fee leak card shows on the dashboard and fits narrow screens", async ({ browser }) => {
+  const f = await fixture(browser);
+  try {
+    for (const width of [320, 360, 390, 430]) {
+      await f.page.setViewportSize({ width, height: 800 });
+      await f.page.goto("/app");
+      await openDashboard(f.page);
+      await expect(f.page.getByTestId("fee-leak-card")).toBeVisible();
+      const overflow = await f.page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Free plan: the 4th account explains the limit and starts hosted checkout", async ({
+  browser,
+}) => {
+  const f = await fixture(browser, { plan: "free" });
+  try {
+    await f.page.goto("/app/accounts");
+    await f.page
+      .getByRole("button", { name: /^Add account$/i })
+      .first()
+      .click();
+    await expect(f.page.getByTestId("account-limit")).toBeVisible();
+    await expect(f.page.getByTestId("upgrade-card")).toContainText("3 accounts");
+    await f.context.route("https://checkout.example.invalid/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>checkout</p>" }),
+    );
+    await f.page.getByTestId("upgrade-button").click();
+    await expect
+      .poll(() => f.requests.filter((r) => r.path === "/functions/v1/create-checkout").length)
+      .toBe(1);
+    await expect(f.page).toHaveURL("https://checkout.example.invalid/pay");
+  } finally {
+    await f.close();
+  }
+});
+
+test("Free plan: the fee report shows only this month's total with an upgrade card", async ({
+  browser,
+}) => {
+  const f = await fixture(browser, { plan: "free" });
+  try {
+    await f.page.goto("/app");
+    await openDashboard(f.page);
+    await expect(f.page.getByTestId("fee-leak-card")).toBeVisible();
+    await expect(f.page.getByTestId("fee-leak-total")).toBeVisible();
+    await expect(f.page.getByTestId("upgrade-card")).toBeVisible();
+    await expect(f.page.getByTestId("fee-leak-projection")).toHaveCount(0);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Settings show the plan, switch language, and Pro members see no upgrade card", async ({
+  browser,
+}) => {
+  const free = await fixture(browser, { plan: "free" });
+  try {
+    await free.page.goto("/app/settings");
+    await expect(free.page.getByTestId("plan-badge")).toHaveText("Free plan");
+    await expect(free.page.getByTestId("upgrade-card")).toBeVisible();
+    await free.page.getByRole("button", { name: "Bahasa Indonesia" }).click();
+    await expect(free.page.getByRole("heading", { name: "Buat jadi milikmu." })).toBeVisible();
+    await expect(free.page.getByTestId("plan-badge")).toHaveText("Paket Gratis");
+  } finally {
+    await free.close();
+  }
+  const pro = await fixture(browser);
+  try {
+    await pro.page.goto("/app/settings");
+    await expect(pro.page.getByTestId("plan-badge")).toHaveText("Lifetime Pro");
+    await expect(pro.page.getByTestId("upgrade-card")).toHaveCount(0);
+    for (const width of [320, 390]) {
+      await pro.page.setViewportSize({ width, height: 800 });
+      expect(
+        await pro.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      ).toBe(true);
+    }
+  } finally {
+    await pro.close();
+  }
+});
+
+test("PWA: manifest, icons and a static-only service worker are served", async ({ browser }) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.goto("/app");
+    const manifestHref = await f.page.locator('link[rel="manifest"]').getAttribute("href");
+    expect(manifestHref).toBe("/manifest.webmanifest");
+    const manifest = await (await f.page.request.get("/manifest.webmanifest")).json();
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.start_url).toBe("/app");
+    for (const icon of manifest.icons) {
+      const res = await f.page.request.get(icon.src);
+      expect(res.ok()).toBe(true);
+      expect(res.headers()["content-type"]).toContain("image/png");
+    }
+    const sw = await (await f.page.request.get("/sw.js")).text();
+    expect(sw).toContain("self.location.origin");
+    expect(sw).not.toMatch(/rpc|rest\/v1/);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Indonesian is complete on login, accounts and activity, including default categories", async ({
+  browser,
+}) => {
+  const anon = await fixture(browser, { anonymous: true, lang: "id" });
+  try {
+    await anon.page.goto("/login");
+    await expect(anon.page.getByRole("heading", { name: "Selamat datang kembali" })).toBeVisible();
+    await expect(anon.page.getByRole("button", { name: "Masuk", exact: true })).toBeVisible();
+    await expect(anon.page.getByText("Lebih jelas.").first()).toBeVisible();
+  } finally {
+    await anon.close();
+  }
+  const f = await fixture(browser, { lang: "id" });
+  try {
+    await f.page.goto("/app/accounts");
+    await expect(f.page.getByRole("heading", { name: "Uangmu, di mana pun." })).toBeVisible();
+    await expect(f.page.getByText("Total kekayaan")).toBeVisible();
+    await expect(f.page.getByRole("link", { name: "Aktivitas" }).first()).toBeVisible();
+    await f.page.goto("/app/transactions");
+    await expect(f.page.getByRole("heading", { name: "Setiap gerakan kecil." })).toBeVisible();
+    await expect(f.page.getByText("Makanan").first()).toBeVisible();
     expect(f.pageErrors).toEqual([]);
   } finally {
     await f.close();
@@ -548,23 +731,23 @@ const SIGNUP_EMAIL = "pembeli@example.invalid";
 const SIGNUP_PASSWORD = "SyntheticPass123!";
 
 test("Register: confirm password must match before sign-up is sent", async ({ browser }) => {
-  const f = await fixture(browser, { anonymous: true });
+  const f = await fixture(browser, { anonymous: true, lang: "id" });
   try {
     await f.page.goto("/register");
-    await f.page.getByLabel("Full name").fill("Pembeli Uji");
+    await f.page.getByLabel("Nama lengkap").fill("Pembeli Uji");
     await f.page.getByLabel("Email", { exact: true }).fill(SIGNUP_EMAIL);
     await f.page.getByLabel("Password", { exact: true }).fill(SIGNUP_PASSWORD);
-    await f.page.getByLabel("Confirm Password").fill("SyntheticPass123?");
+    await f.page.getByLabel("Konfirmasi Password").fill("SyntheticPass123?");
     await expect(f.page.getByText("Password dan konfirmasi belum sama.")).toBeVisible();
-    await f.page.getByRole("button", { name: "Create account" }).click();
+    await f.page.getByRole("button", { name: "Buat akun" }).click();
     await expect(f.page.getByRole("alert")).toContainText("Konfirmasi password tidak sama");
-    await expect(f.page.getByLabel("Confirm Password")).toBeFocused();
+    await expect(f.page.getByLabel("Konfirmasi Password")).toBeFocused();
     expect(f.requests.some((r) => r.path === "/auth/v1/signup")).toBe(false);
     await screenshot(f.page, "register-mismatch");
 
-    await f.page.getByLabel("Confirm Password").fill(SIGNUP_PASSWORD);
+    await f.page.getByLabel("Konfirmasi Password").fill(SIGNUP_PASSWORD);
     await expect(f.page.getByText("Password dan konfirmasi belum sama.")).toHaveCount(0);
-    await f.page.getByRole("button", { name: "Create account" }).click();
+    await f.page.getByRole("button", { name: "Buat akun" }).click();
     await expect(f.page.getByRole("heading", { name: "Verifikasi Kode Email" })).toBeVisible();
     expect(f.requests.filter((r) => r.path === "/auth/v1/signup")).toHaveLength(1);
     expect(f.pageErrors).toEqual([]);
@@ -576,19 +759,19 @@ test("Register: confirm password must match before sign-up is sent", async ({ br
 test("Register: email code verifies the account, with resend and back-to-login", async ({
   browser,
 }) => {
-  const f = await fixture(browser, { anonymous: true });
+  const f = await fixture(browser, { anonymous: true, lang: "id" });
   try {
     await f.page.clock.install();
     await f.page.goto("/register");
-    await f.page.getByLabel("Full name").fill("Pembeli Uji");
+    await f.page.getByLabel("Nama lengkap").fill("Pembeli Uji");
     await f.page.getByLabel("Email", { exact: true }).fill(SIGNUP_EMAIL);
     await f.page.getByLabel("Password", { exact: true }).fill(SIGNUP_PASSWORD);
-    await f.page.getByLabel("Confirm Password").fill(SIGNUP_PASSWORD);
-    await f.page.getByRole("button", { name: "Create account" }).click();
+    await f.page.getByLabel("Konfirmasi Password").fill(SIGNUP_PASSWORD);
+    await f.page.getByRole("button", { name: "Buat akun" }).click();
 
     await expect(f.page.getByRole("heading", { name: "Verifikasi Kode Email" })).toBeVisible();
     await expect(
-      f.page.getByText(`Kami telah mengirimkan kode verifikasi ke ${SIGNUP_EMAIL}.`),
+      f.page.getByText(`Kami telah mengirim kode verifikasi ke ${SIGNUP_EMAIL}.`, { exact: false }),
     ).toBeVisible();
     await screenshot(f.page, "register-verify");
 
@@ -638,18 +821,18 @@ test("Register: email code verifies the account, with resend and back-to-login",
 });
 
 test("Register: verification step can go back to login or edit the email", async ({ browser }) => {
-  const f = await fixture(browser, { anonymous: true });
+  const f = await fixture(browser, { anonymous: true, lang: "id" });
   try {
     await f.page.goto("/register");
-    await f.page.getByLabel("Full name").fill("Pembeli Uji");
+    await f.page.getByLabel("Nama lengkap").fill("Pembeli Uji");
     await f.page.getByLabel("Email", { exact: true }).fill(SIGNUP_EMAIL);
     await f.page.getByLabel("Password", { exact: true }).fill(SIGNUP_PASSWORD);
-    await f.page.getByLabel("Confirm Password").fill(SIGNUP_PASSWORD);
-    await f.page.getByRole("button", { name: "Create account" }).click();
+    await f.page.getByLabel("Konfirmasi Password").fill(SIGNUP_PASSWORD);
+    await f.page.getByRole("button", { name: "Buat akun" }).click();
     await expect(f.page.getByRole("heading", { name: "Verifikasi Kode Email" })).toBeVisible();
     await f.page.getByRole("button", { name: "Ubah email" }).click();
     await expect(f.page.getByLabel("Email", { exact: true })).toHaveValue(SIGNUP_EMAIL);
-    await f.page.getByRole("button", { name: "Create account" }).click();
+    await f.page.getByRole("button", { name: "Buat akun" }).click();
     await expect(f.page.getByRole("heading", { name: "Verifikasi Kode Email" })).toBeVisible();
     await f.page.getByRole("link", { name: "Kembali ke Login" }).click();
     await expect(f.page).toHaveURL(/\/login$/);

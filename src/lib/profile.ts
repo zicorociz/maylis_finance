@@ -33,3 +33,10 @@ export async function saveProfile(name: string, complete = false) {
 export async function completeOnboarding(_userId: string, name = "Maylis member") {
   await saveProfile(name, true);
 }
+
+export const FREE_ACCOUNT_LIMIT = 3;
+/** The server decides the plan (profiles.plan, writable only by the trusted payment path);
+ * the UI uses this only to explain limits, never to enforce them. */
+export function isPro(profile: Profile | null | undefined): boolean {
+  return profile?.plan === "pro";
+}

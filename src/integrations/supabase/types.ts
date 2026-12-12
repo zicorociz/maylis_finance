@@ -45,6 +45,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      account_reconciliations: {
+        Row: {
+          id: string;
+          user_id: string;
+          account_id: string;
+          reconciled_date: string;
+          statement_balance: number;
+          computed_balance: number;
+          delta: number;
+          adjustment_id: string | null;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          account_id: string;
+          reconciled_date: string;
+          statement_balance: number;
+          computed_balance: number;
+          delta: number;
+          adjustment_id?: string | null;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          account_id?: string;
+          reconciled_date?: string;
+          statement_balance?: number;
+          computed_balance?: number;
+          delta?: number;
+          adjustment_id?: string | null;
+          note?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       accounts: {
         Row: {
           id: string;
@@ -242,6 +281,7 @@ export type Database = {
           currency: string;
           created_at: string;
           updated_at: string;
+          plan: string;
         };
         Insert: {
           id?: string;
@@ -253,6 +293,7 @@ export type Database = {
           currency?: string;
           created_at?: string;
           updated_at?: string;
+          plan?: string;
         };
         Update: {
           id?: string;
@@ -264,6 +305,7 @@ export type Database = {
           currency?: string;
           created_at?: string;
           updated_at?: string;
+          plan?: string;
         };
         Relationships: [];
       };
@@ -406,6 +448,19 @@ export type Database = {
         };
         Relationships: [];
       };
+      account_reconciliation_status: {
+        Row: {
+          account_id: string | null;
+          user_id: string | null;
+          last_reconciled_date: string | null;
+          last_reconciled_at: string | null;
+          last_statement_balance: number | null;
+          last_delta: number | null;
+          reconciliation_count: number | null;
+          balance_drifted: boolean | null;
+        };
+        Relationships: [];
+      };
       ledger_entries: {
         Row: {
           user_id: string | null;
@@ -479,6 +534,22 @@ export type Database = {
       };
       post_due_fees: { Args: Record<string, never>; Returns: Json };
       skip_fee_posting: { Args: { p_schedule_id: string; p_period: string }; Returns: undefined };
+      reconcile_account: {
+        Args: {
+          p_account_id: string;
+          p_date: string;
+          p_statement_balance: string;
+          p_note?: string;
+          p_request_id?: string;
+          p_expected_computed?: string;
+        };
+        Returns: Json;
+      };
+      account_balance_as_of: { Args: { p_account_id: string; p_date: string }; Returns: string };
+      fee_leak_report: {
+        Args: { p_from: string; p_through: string; p_account_id?: string };
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

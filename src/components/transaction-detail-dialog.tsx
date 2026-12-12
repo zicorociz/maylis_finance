@@ -1,4 +1,6 @@
 import { Money, usePrivacy } from "@/lib/privacy";
+import { useLanguage } from "@/lib/i18n";
+import { useLabels } from "@/lib/labels";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
@@ -22,7 +24,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatDateID } from "@/lib/money";
 import {
-  FLAVOR_LABEL,
   deleteTransaction,
   deleteTransfer,
   entryFlavor,
@@ -49,13 +50,18 @@ export function TransactionDetailDialog({
   onEdit,
 }: Props) {
   const refresh = useRefreshMoney();
+  const { t } = useLanguage();
+  const { flavorLabel, categoryLabel } = useLabels();
   const { hidden } = usePrivacy();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const accountName = (id?: string) =>
-    accounts.find((a) => a.account_id === id)?.name ?? "Unknown account";
-  const categoryName = (id?: string | null) => categories.find((c) => c.id === id)?.name ?? "—";
+    accounts.find((a) => a.account_id === id)?.name ?? t("ledgerUnknownAccount");
+  const categoryName = (id?: string | null) => {
+    const name = categories.find((c) => c.id === id)?.name;
+    return name ? categoryLabel(name) : "—";
+  };
 
   async function confirmDelete() {
     if (!entry || deleting || entry.kind === "adjustment") return;
@@ -64,12 +70,12 @@ export function TransactionDetailDialog({
       if (entry.kind === "transfer") await deleteTransfer(entry.id);
       else await deleteTransaction(entry.id);
       const refreshed = await refresh();
-      if (refreshed) toast.success("Entry deleted");
-      else toast.warning("Deleted. Retry loading before relying on current totals.");
+      if (refreshed) toast.success(t("tdDeleted"));
+      else toast.warning(t("tdDeletedStale"));
       setConfirming(false);
       onOpenChange(false);
     } catch (error) {
-      toast.error(friendlyError(error, "Entry could not be deleted. Please try again."));
+      toast.error(friendlyError(error, t("tdDeleteFail")));
     } finally {
       setDeleting(false);
     }
@@ -85,7 +91,7 @@ export function TransactionDetailDialog({
           {entry ? (
             <>
               <DialogHeader>
-                <DialogTitle>{FLAVOR_LABEL[flavor]}</DialogTitle>
+                <DialogTitle>{flavorLabel(flavor)}</DialogTitle>
                 <DialogDescription>
                   {isTransfer
                     ? `${accountName(entry.fromAccountId)} → ${accountName(entry.toAccountId)}`
@@ -94,27 +100,28 @@ export function TransactionDetailDialog({
               </DialogHeader>
 
               <dl className="space-y-2 text-sm">
-                <Row label="Amount" value={<Money value={entry.amount} />} />
+                <Row label={t("tdAmount")} value={<Money value={entry.amount} />} />
                 {isTransfer ? (
                   <>
-                    <Row label="From" value={accountName(entry.fromAccountId)} />
-                    <Row label="To" value={accountName(entry.toAccountId)} />
+                    <Row label={t("tdFrom")} value={accountName(entry.fromAccountId)} />
+                    <Row label={t("tdTo")} value={accountName(entry.toAccountId)} />
                   </>
                 ) : (
-                  <Row label="Account" value={accountName(entry.accountId)} />
+                  <Row label={t("tdAccount")} value={accountName(entry.accountId)} />
                 )}
-                <Row label="Fee" value={<Money value={entry.fee} />} />
-                <Row label="Date" value={formatDateID(entry.date)} />
+                <Row label={t("tdFee")} value={<Money value={entry.fee} />} />
+                <Row label={t("tdDate")} value={formatDateID(entry.date)} />
                 <Row
-                  label="Note"
-                  value={hidden && entry.description ? "Note hidden" : entry.description || "—"}
+                  label={t("tdNote")}
+                  value={
+                    hidden && entry.description ? t("ledgerNoteHidden") : entry.description || "—"
+                  }
                 />
               </dl>
 
               {entry.kind === "adjustment" ? (
                 <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-                  A dated correction is permanent. To reverse it, add a new correction with the
-                  opposite amount and a reason.
+                  {t("tdAdjustNote")}
                 </p>
               ) : (
                 <div className="mt-2 flex gap-2">
@@ -126,14 +133,14 @@ export function TransactionDetailDialog({
                       onEdit(entry);
                     }}
                   >
-                    <Pencil className="size-4" /> Edit
+                    <Pencil className="size-4" /> {t("tdEdit")}
                   </Button>
                   <Button
                     variant="destructive"
                     className="h-11 min-w-0 flex-1 gap-2 px-3"
                     onClick={() => setConfirming(true)}
                   >
-                    <Trash2 className="size-4" /> Delete
+                    <Trash2 className="size-4" /> {t("tdDelete")}
                   </Button>
                 </div>
               )}
@@ -145,13 +152,11 @@ export function TransactionDetailDialog({
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this transaction?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your account balance will be recalculated. This cannot be undone.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("tdDeleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("tdDeleteBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => {
                 e.preventDefault();
@@ -159,7 +164,7 @@ export function TransactionDetailDialog({
               }}
               disabled={deleting}
             >
-              {deleting ? "Deleting…" : "Delete"}
+              {deleting ? t("tdDeleting") : t("tdDelete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

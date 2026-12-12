@@ -11,9 +11,10 @@ import {
 } from "lucide-react";
 import { TransactionDetailDialog } from "@/components/transaction-detail-dialog";
 import { cn } from "@/lib/utils";
-import { formatDayLabel, formatIDR } from "@/lib/money";
+import { formatIDR } from "@/lib/money";
+import { useLabels } from "@/lib/labels";
+import { useLanguage } from "@/lib/i18n";
 import {
-  FLAVOR_LABEL,
   entryEffectOnAccount,
   entryFlavor,
   type AccountBalance,
@@ -51,18 +52,25 @@ export function LedgerList({
   emptyState,
 }: Props) {
   const { hidden } = usePrivacy();
+  const { t } = useLanguage();
+  const { flavorLabel, categoryLabel, dayLabel } = useLabels();
   const [selected, setSelected] = useState<LedgerEntry | null>(null);
 
   const accountName = (id?: string) =>
-    accounts.find((a) => a.account_id === id)?.name ?? "Unknown account";
-  const categoryName = (id?: string | null) => categories.find((c) => c.id === id)?.name ?? null;
+    accounts.find((a) => a.account_id === id)?.name ?? t("ledgerUnknownAccount");
+  const categoryName = (id?: string | null) => {
+    const name = categories.find((c) => c.id === id)?.name;
+    return name ? categoryLabel(name) : null;
+  };
+  const feeText = (fee: number) =>
+    hidden ? t("ledgerFeeHidden") : t("ledgerFee", { amount: formatIDR(fee) });
 
   if (entries.length === 0) {
     return (
       <>
         {emptyState ?? (
           <div className="card-surface p-8 text-center">
-            <p className="text-sm text-muted-foreground">No records for this period yet.</p>
+            <p className="text-sm text-muted-foreground">{t("ledgerNoRecords")}</p>
           </div>
         )}
       </>
@@ -89,25 +97,25 @@ export function LedgerList({
 
           const title = isMovement
             ? `${accountName(entry.fromAccountId)} → ${accountName(entry.toAccountId)}`
-            : (categoryName(entry.categoryId) ?? FLAVOR_LABEL[flavor]);
+            : (categoryName(entry.categoryId) ?? flavorLabel(flavor));
 
           const subtitle = isMovement
             ? [
-                FLAVOR_LABEL[flavor],
-                hidden && entry.description ? "Note hidden" : entry.description,
-                entry.fee > 0 ? (hidden ? "Fee hidden" : `Fee ${formatIDR(entry.fee)}`) : null,
+                flavorLabel(flavor),
+                hidden && entry.description ? t("ledgerNoteHidden") : entry.description,
+                entry.fee > 0 ? feeText(entry.fee) : null,
               ]
                 .filter(Boolean)
                 .join(" · ")
             : [
-                hidden && entry.description ? "Note hidden" : entry.description,
+                hidden && entry.description ? t("ledgerNoteHidden") : entry.description,
                 accountName(entry.accountId),
-                entry.fee > 0 ? (hidden ? "Fee hidden" : `Fee ${formatIDR(entry.fee)}`) : null,
+                entry.fee > 0 ? feeText(entry.fee) : null,
               ]
                 .filter(Boolean)
                 .join(" · ");
 
-          const day = formatDayLabel(entry.date);
+          const day = dayLabel(entry.date);
           const showDay = day !== lastDay;
           lastDay = day;
 
@@ -158,11 +166,7 @@ export function LedgerList({
                   </span>
                   {isMovement ? (
                     <span className="block text-[0.68rem] text-muted-foreground">
-                      {entry.fee > 0
-                        ? hidden
-                          ? "Fee hidden"
-                          : `Fee ${formatIDR(entry.fee)}`
-                        : "Internal movement"}
+                      {entry.fee > 0 ? feeText(entry.fee) : t("ledgerInternal")}
                     </span>
                   ) : null}
                 </span>

@@ -331,8 +331,8 @@ Catatan verifikasi lokal terakhir (2026-12-12, setelah migration bank fees):
 | TypeScript (`npm run typecheck`) | PASS |
 | ESLint (`npm run lint`) | PASS, beberapa React Fast Refresh warnings pre-existing |
 | Unit/state/HTTP tests | PASS |
-| SQL regression PGlite (`npm run test:db`) | PASS — 44/44 |
-| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 7/7 |
+| SQL regression PGlite (`npm run test:db`) | PASS — 71/71 (PGlite) |
+| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 8/8 (PGlite) |
 | Browser journeys | PASS |
 | Dependency audit | PASS |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |

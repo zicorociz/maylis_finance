@@ -16,6 +16,10 @@ export type FixtureOptions = {
   empty?: boolean;
   onboarding?: boolean;
   slowAccounts?: boolean;
+  /** Members are Lifetime Pro unless a test says Free (the default for real new signups). */
+  plan?: "free" | "pro";
+  /** UI language stored in the browser; the suite runs in English unless a test says otherwise. */
+  lang?: "id" | "en";
 };
 export async function fixture(browser: Browser, options: FixtureOptions = {}) {
   const db = new PGlite();
@@ -31,6 +35,8 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
     [uid],
   );
   await db.query("select public.provision_access($1,'active','synthetic-fixture')", [uid]);
+  if (options.plan !== "free")
+    await db.query("select public.grant_pro($1,'synthetic-fixture-pro')", [uid]);
   await db.exec("BEGIN");
   await db.exec("SET LOCAL ROLE authenticated");
   await db.query("select set_config('request.jwt.claim.sub',$1,true)", [uid]);
@@ -141,6 +147,9 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
     user,
   };
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 } });
+  await context.addInitScript((lang) => {
+    if (location.origin === "http://127.0.0.1:4173") localStorage.setItem("maylis_lang", lang);
+  }, options.lang ?? "en");
   if (!options.anonymous)
     await context.addInitScript((s) => {
       if (location.origin === "http://127.0.0.1:4173")
@@ -199,6 +208,8 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
       else if (url.pathname === "/auth/v1/logout") {
         status = 204;
         data = "";
+      } else if (url.pathname === "/functions/v1/create-checkout") {
+        data = { redirect_url: "https://checkout.example.invalid/pay" };
       } else if (url.pathname === "/rest/v1/profiles") {
         if (options.profileError) throw new Error("Simulated profile connection failure");
         data = await asUser(
@@ -222,6 +233,19 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
           manage_account: ["p_action", "p_payload", "p_id", "p_request_id"],
           save_profile: ["p_full_name", "p_complete_onboarding"],
           manage_category: ["p_action", "p_name", "p_type", "p_id"],
+          post_due_fees: [],
+          manage_fee_schedule: ["p_action", "p_payload", "p_id", "p_request_id"],
+          skip_fee_posting: ["p_schedule_id", "p_period"],
+          reconcile_account: [
+            "p_account_id",
+            "p_date",
+            "p_statement_balance",
+            "p_note",
+            "p_request_id",
+            "p_expected_computed",
+          ],
+          account_balance_as_of: ["p_account_id", "p_date"],
+          fee_leak_report: ["p_from", "p_through", "p_account_id"],
         };
         if (!(fn in allowed) || Object.keys(body ?? {}).some((k) => !allowed[fn]!.includes(k)))
           throw new Error("Unexpected RPC");
@@ -230,24 +254,45 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
         const entries = Object.entries(body ?? {});
         data = await asUser(() =>
           scalar(
-            `select public.${fn}(${entries.map(([key], i) => `${key}=>$${i + 1}`).join(",")})`,
+            `select public.${fn}(${entries.map(([key], i) => `${key}=>$${i + 1}${RPC_CASTS[key] ?? ""}`).join(",")})`,
             entries.map(([, v]) => (typeof v === "object" && v !== null ? JSON.stringify(v) : v)),
           ),
         );
       } else {
         const table = url.pathname.split("/").at(-1)!;
-        if (!["account_balances", "accounts", "categories"].includes(table) || r.method() !== "GET")
+        const readable = [
+          "account_balances",
+          "accounts",
+          "categories",
+          "account_reconciliation_status",
+          "account_reconciliations",
+          "account_fee_schedules",
+        ];
+        if (!readable.includes(table) || r.method() !== "GET")
           throw new Error("Unexpected REST request");
         if (options.accountsError && table === "account_balances")
           throw new Error("Simulated unavailable accounts");
         if (options.slowAccounts && table === "account_balances")
           await new Promise((resolve) => setTimeout(resolve, 600));
-        const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+        // PostgREST-style eq filters, order and limit on plain column names.
+        const clauses: string[] = [],
+          params: unknown[] = [];
+        for (const [key, value] of url.searchParams)
+          if (/^[a-z_]+$/.test(key) && value.startsWith("eq.")) {
+            params.push(value.slice(3));
+            clauses.push(`${key}=$${params.length}`);
+          }
+        const order = (url.searchParams.get("order") ?? "")
+          .split(",")
+          .filter((part) => /^[a-z_]+\.(asc|desc)$/.test(part))
+          .map((part) => part.replace(".", " "))
+          .join(",");
+        const limit = Number(url.searchParams.get("limit") ?? "");
         let rows = await asUser(async () =>
           (
             await db.query<{ record: Record<string, unknown> }>(
-              `select row_to_json(r) as record from (select * from public.${table}${id ? " where id=$1" : ""}) r`,
-              id ? [id] : [],
+              `select row_to_json(r) as record from (select * from public.${table}${clauses.length ? " where " + clauses.join(" and ") : ""}${order ? " order by " + order : ""}${Number.isInteger(limit) && limit > 0 ? " limit " + limit : ""}) r`,
+              params,
             )
           ).rows.map((row) => row.record),
         );
@@ -293,6 +338,16 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
     },
   };
 }
+// Untyped bind parameters cannot resolve overloads when optional arguments are omitted.
+const RPC_CASTS: Record<string, string> = {
+  p_account_id: "::uuid",
+  p_request_id: "::uuid",
+  p_date: "::date",
+  p_statement_balance: "::numeric",
+  p_expected_computed: "::numeric",
+  p_note: "::text",
+};
+
 export async function screenshot(page: Page, name: string) {
   fs.mkdirSync("test-results/screenshots", { recursive: true });
   await page.screenshot({

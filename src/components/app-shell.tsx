@@ -19,13 +19,16 @@ import { cn } from "@/lib/utils";
 import { signOut, useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { usePrivacy } from "@/lib/privacy";
+import { useLanguage, type TranslationKey } from "@/lib/i18n";
 const NAV = [
-  { to: "/app", label: "Overview", icon: LayoutGrid },
-  { to: "/app/accounts", label: "Accounts", icon: Wallet },
-  { to: "/app/transactions", label: "Activity", icon: ArrowLeftRight },
-  { to: "/app/settings", label: "Settings", icon: Settings },
-] as const;
+  { to: "/app", label: "navOverview", icon: LayoutGrid },
+  { to: "/app/accounts", label: "navAccounts", icon: Wallet },
+  { to: "/app/transactions", label: "navActivity", icon: ArrowLeftRight },
+  { to: "/app/settings", label: "navSettings", icon: Settings },
+] as const satisfies readonly { to: string; label: TranslationKey; icon: unknown }[];
 export function AppShell({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
+  const [noteA = "", noteB = ""] = t("navNoteTitle").split("\n");
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { user } = useAuth();
@@ -42,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       await signOut();
       await navigate({ to: "/login", replace: true });
     } catch {
-      toast.error("Sign-out could not be confirmed. Please retry.");
+      toast.error(t("navSignOutFail"));
     } finally {
       setLeaving(false);
     }
@@ -51,12 +54,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-frame">
       <a href="#main-content" className="skip-link">
-        Skip to content
+        {t("navSkip")}
       </a>
       <aside className="app-sidebar">
         <Logo to="/app" />
-        <p className="eyebrow mt-12 px-3">YOUR SPACE</p>
-        <nav aria-label="Main navigation" className="mt-3 space-y-2">
+        <p className="eyebrow mt-12 px-3">{t("navYourSpace")}</p>
+        <nav aria-label={t("navMain")} className="mt-3 space-y-2">
           {NAV.map((item) => (
             <Link
               key={item.to}
@@ -65,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className={cn("nav-item", active(item.to) && "is-active")}
             >
               <item.icon size={19} />
-              {item.label}
+              {t(item.label)}
               {active(item.to) && <span className="ml-auto size-1.5 rounded-full bg-current" />}
             </Link>
           ))}
@@ -75,16 +78,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <ArrowUpRight size={19} />
           </span>
           <p className="text-sm font-semibold">
-            Small steps.
-            <br />A clearer picture.
+            {noteA}
+            <br />
+            {noteB}
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            A little attention to your money goes a long way.
-          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("navNoteBody")}</p>
         </div>
         <Button className="mb-4 w-full" onClick={() => setOpen(true)}>
           <Plus size={17} />
-          Add entry
+          {t("navAddEntry")}
         </Button>
         <button
           className="nav-item !text-muted-foreground"
@@ -92,10 +94,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           onClick={() => void logout()}
         >
           <LogOut size={18} />
-          {leaving ? "Signing out…" : "Sign out"}
+          {leaving ? t("navSigningOut") : t("navSignOut")}
         </button>
         <p className="mt-5 px-3 text-[10px] tracking-widest text-muted-foreground">
-          MAYLIS FINANCE · YOUR PACE
+          {t("navBrandFoot")}
         </p>
       </aside>
       <div className="app-workspace">
@@ -103,20 +105,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="lg:hidden">
             <Logo to="/app" />
           </div>
-          <p className="hidden text-xs text-muted-foreground lg:block">
-            A little clarity, every day.
-          </p>
+          <p className="hidden text-xs text-muted-foreground lg:block">{t("navTagline")}</p>
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
               onClick={toggle}
-              aria-label={hidden ? "Show amounts" : "Hide amounts"}
-              title={hidden ? "Show amounts" : "Hide amounts"}
+              aria-label={hidden ? t("navShowAmounts") : t("navHideAmounts")}
+              title={hidden ? t("navShowAmounts") : t("navHideAmounts")}
             >
               {hidden ? <EyeOff size={19} /> : <Eye size={19} />}
             </Button>
-            <span className="user-avatar" aria-label="Your profile">
+            <span className="user-avatar" aria-label={t("navProfile")}>
               {initial}
             </span>
           </div>
@@ -124,11 +124,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main id="main-content" className="app-main" tabIndex={-1}>
           {children}
           <footer className="app-footer">
-            Made for your everyday money.<span>Manual tracking · IDR</span>
+            {t("navFooter")}
+            <span>{t("navFooterRight")}</span>
           </footer>
         </main>
       </div>
-      <nav aria-label="Mobile navigation" className="mobile-nav">
+      <nav aria-label={t("navMobile")} className="mobile-nav">
         {NAV.slice(0, 2).map((item) => (
           <Link
             key={item.to}
@@ -137,14 +138,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             className={cn("mobile-nav-item", active(item.to) && "is-active")}
           >
             <item.icon size={21} />
-            <span>{item.label}</span>
+            <span>{t(item.label)}</span>
           </Link>
         ))}
-        <button className="mobile-add" aria-label="Add entry" onClick={() => setOpen(true)}>
+        <button className="mobile-add" aria-label={t("navAddEntry")} onClick={() => setOpen(true)}>
           <span>
             <Plus size={24} />
           </span>
-          <small>Add</small>
+          <small>{t("navAddShort")}</small>
         </button>
         {NAV.slice(2).map((item) => (
           <Link
@@ -154,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className={cn("mobile-nav-item", active(item.to) && "is-active")}
           >
             <item.icon size={21} />
-            <span>{item.label}</span>
+            <span>{t(item.label)}</span>
           </Link>
         ))}
       </nav>

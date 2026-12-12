@@ -15,13 +15,18 @@ import { AuthProvider } from "../lib/auth";
 import { LanguageProvider, useLanguage } from "../lib/i18n";
 import { Toaster } from "../components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { registerServiceWorker } from "../lib/pwa";
 
 // Polyfill agar crypto.randomUUID() tetap jalan saat diakses lewat IP Wi-Fi (HTTP)
-if (typeof window !== 'undefined' && typeof window.crypto !== 'undefined' && typeof window.crypto.randomUUID !== 'function') {
+if (
+  typeof window !== "undefined" &&
+  typeof window.crypto !== "undefined" &&
+  typeof window.crypto.randomUUID !== "function"
+) {
   window.crypto.randomUUID = function () {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
       const r = (Math.random() * 16) | 0;
-      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      const v = c === "x" ? r : (r & 0x3) | 0x8;
       return v.toString(16);
     }) as `${string}-${string}-${string}-${string}-${string}`;
   };
@@ -36,9 +41,7 @@ function NotFoundComponent() {
         <h2 className="mt-4 text-xl font-extrabold text-foreground tracking-tight">
           {t("pageNotFound")}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("pageNotFoundDesc")}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("pageNotFoundDesc")}</p>
         <div className="mt-6">
           <Link
             to="/"
@@ -68,9 +71,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         <h1 className="text-xl font-extrabold tracking-tight text-foreground">
           {t("pageDidntLoad")}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("somethingWentWrong")}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{t("somethingWentWrong")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -107,6 +108,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Know where all your money is." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#2B70FA" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Maylis" },
     ],
     links: [
       {
@@ -114,6 +119,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -138,6 +145,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => registerServiceWorker(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

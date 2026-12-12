@@ -1,2 +1,9 @@
 # Local project identifier. Link a staging project explicitly before deployment.
 project_id = "maylis-finance-local"
+
+# The payment provider calls this endpoint directly; it authenticates with the Midtrans signature.
+[functions.payment-webhook]
+verify_jwt = false
+
+[functions.create-checkout]
+verify_jwt = true

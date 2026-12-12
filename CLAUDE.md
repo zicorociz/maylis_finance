@@ -48,29 +48,23 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 
 ---
 
-### 🔲 Langkah 2 — Rekonsiliasi Saldo Real + Laporan Kebocoran Biaya Bank
+### ✅ Langkah 2 — Rekonsiliasi Saldo Real + Laporan Kebocoran Biaya Bank (selesai 2026-12-12)
 
-Belum dikerjakan. Scope:
-
-- **RPC `reconcile_account(account_id, date, statement_balance, note, request_id)`**: server hitung delta = saldo m-banking − saldo sistem, insert `balance_adjustment` bila ≠ 0, simpan ke tabel `account_reconciliations(account_id, date, statement_balance, computed_balance, adjustment_id)`.
-- **UI `correction-dialog.tsx`**: ubah input dari "selisih" menjadi "saldo real m-banking per tanggal"; server hitung delta.
-- **Badge "Terakhir dicocokkan"** di account card — tanggal rekonsiliasi terakhir.
-- **Laporan kebocoran**: fee per bank/kanal/bulan dari `fee_by_kind`, proyeksi tahunan ("BCA memakan Rp 312rb/tahun"), filter per akun.
-- File yang diperkirakan terlibat: `supabase/migrations/20261212??????_reconciliation.sql`, `src/components/correction-dialog.tsx`, `src/routes/app.index.tsx`, `src/lib/finance.ts`, `src/lib/contracts.ts`.
+- **Migration** `supabase/migrations/20261212000000_reconciliation.sql`: tabel `account_reconciliations`, view `account_reconciliation_status`, `account_balance_as_of`, RPC `reconcile_account` (idempoten, `p_expected_computed` anti-stale), RPC `fee_leak_report`.
+- **Frontend**: `reconcile-dialog.tsx`, `reconcile-badge.tsx` ("Terakhir dicocokkan"), `fee-leak-card.tsx` (+ teaser di Quick Hub), `correction-dialog.tsx` tetap sebagai koreksi manual lanjutan; dialog entry/akun/hub/register dilokalisasi via `t()`.
+- Perbaikan: chip fee sinkron, tombol simpan transfer nonaktif tanpa tujuan, seksi admin bulanan tak lagi tersembunyi, bug Zod `fee_by_kind` parsial.
+- **Verifikasi (PGlite lokal, bukan hosted)**: typecheck PASS · lint 0 error · `npm test` 20/20 · `test:db` 64/64 · `test:upgrade` 8/8 · e2e Playwright 31/31 · build PASS.
 
 ---
 
-### 🔲 Langkah 3 — Siap Jual (Lokalisasi + Lifetime Pro + PWA)
+### ✅ Langkah 3 — Siap Jual (selesai 2026-12-12, kecuali uji sandbox pembayaran)
 
-Belum dikerjakan. Scope:
-
-- **Lokalisasi penuh Indonesia**: semua dialog (entry, account, correction, onboarding, settings), kategori default dalam Bahasa Indonesia.
-- **Entitlement Lifetime Pro**: kolom `plan` di `profiles` (`free` / `pro`), gate fitur di RLS/RPC, integrasi `provision_access` webhook dari payment provider eksternal. Model: **sekali bayar (lifetime)**. Tidak ada payment SDK di browser.
-- **Free vs Pro**:
-  - Free: entri tak terbatas, maks 3 akun, transfer+fee, rekonsiliasi manual, ringkasan biaya.
-  - Pro: akun tak terbatas, auto-posting admin, laporan kebocoran lengkap + proyeksi, preset bank terupdate, export CSV/PDF, budget.
-- **PWA**: manifest, service worker, install prompt.
-- File yang diperkirakan terlibat: `src/lib/i18n.tsx`, `src/lib/profile.ts`, `supabase/migrations/`, `public/manifest.json`, `src/routes/app.tsx` (feature gate).
+- **Migration** `supabase/migrations/20261213000000_lifetime_pro.sql`: `profiles.plan`, `private.plan_grants`, RPC `grant_pro` (service_role), batas 3 akun Free (trigger), jadwal admin bulanan Pro-only (trigger), `fee_leak_report` terkunci untuk Free (`locked`), grandfather semua profil lama.
+- **Edge Functions** `supabase/functions/create-checkout` + `payment-webhook` (Midtrans, verifikasi signature, harga persis); logika murni di `_shared/payments.ts`. Runbook: `docs/PRO_AND_PAYMENTS.md`. **Belum diuji ke Midtrans sandbox sungguhan.**
+- **UI**: `upgrade-card.tsx`, plan/bahasa/pasang-app di Settings, state terkunci di kartu kebocoran dan dialog akun.
+- **PWA**: `public/manifest.webmanifest`, ikon, `sw.js` (hanya aset statis), `offline.html`, install prompt (`src/lib/pwa.ts`).
+- **Lokalisasi**: semua halaman app + auth + nav + kategori default (tampilan saja via `src/lib/labels.ts`). Meta `<title>` per-halaman masih statis.
+- **Verifikasi (PGlite lokal, bukan hosted)**: typecheck · lint 0 error · `npm test` 25/25 · `test:db` 71/71 · `test:upgrade` 8/8 · e2e 36.
 
 ---
 

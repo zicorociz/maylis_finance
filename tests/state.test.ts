@@ -62,3 +62,16 @@ test("Auth restoration cannot supersede a newer auth event or unmount", () => {
   assert.equal(restorationIsCurrent(1, 1, false), false);
   assert.equal(restorationIsCurrent(1, 1, true), true);
 });
+
+test("Step 1 dashboards with only some fee channels parse; absent channels are zero", () => {
+  const mapped = mapDashboard({
+    ...valid,
+    reconciliation_gap: "-100.00",
+    fee_by_kind: { other: "5.00" },
+  });
+  assert.equal(mapped.feeByKind.other, 5);
+  assert.equal(mapped.feeByKind.bi_fast, 0);
+  assert.equal(mapped.feeByKind.atm, 0);
+  assert.equal(mapDashboard({ ...valid, fee_by_kind: {} }).feeByKind.online, 0);
+  assert.throws(() => mapDashboard({ ...valid, fee_by_kind: { other: "NaN" } }));
+});

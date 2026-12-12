@@ -7,6 +7,8 @@ import { LedgerList } from "@/components/ledger-list";
 import { EntryDialog } from "@/components/entry-dialog";
 import { AccountDialog } from "@/components/account-dialog";
 import { CorrectionDialog } from "@/components/correction-dialog";
+import { ReconcileBadge } from "@/components/reconcile-badge";
+import { ReconcileDialog } from "@/components/reconcile-dialog";
 import { ErrorState, LoadingState } from "@/components/query-state";
 import { useAuth } from "@/lib/auth";
 import {
@@ -14,14 +16,22 @@ import {
   useAccounts,
   useCategories,
   useLedgerPages,
+  useReconciliationHistory,
+  useReconciliationStatuses,
   type LedgerEntry,
 } from "@/lib/finance";
+import { useLanguage } from "@/lib/i18n";
+import { useLabels } from "@/lib/labels";
 import { Money } from "@/lib/privacy";
-import { formatDateID } from "@/lib/money";
+import { formatDateID, formatSignedIDR } from "@/lib/money";
 export const Route = createFileRoute("/app/accounts/$accountId")({ component: AccountDetail });
 function AccountDetail() {
   const { accountId } = Route.useParams();
   const { user } = useAuth();
+  const { t } = useLanguage();
+  const { typeLabel } = useLabels();
+  const statuses = useReconciliationStatuses(user?.id);
+  const history = useReconciliationHistory(user?.id, accountId);
   const account = useAccount(user?.id, accountId),
     accounts = useAccounts(user?.id),
     categories = useCategories(),
@@ -29,6 +39,7 @@ function AccountDetail() {
   const [open, setOpen] = useState(false),
     [editAccount, setEditAccount] = useState(false),
     [correct, setCorrect] = useState(false),
+    [reconcile, setReconcile] = useState(false),
     [entry, setEntry] = useState<LedgerEntry | null>(null);
   if (account.isError || categories.isError)
     return (
@@ -44,8 +55,8 @@ function AccountDetail() {
   if (!a)
     return (
       <ErrorState
-        title="Account not found"
-        message="This account may have been removed. Return to Accounts to choose another."
+        title={t("acctDetailNotFound")}
+        message={t("acctDetailNotFoundBody")}
         retry={() => void account.refetch()}
       />
     );
@@ -56,32 +67,41 @@ function AccountDetail() {
         className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground"
       >
         <ArrowLeft size={16} />
-        All accounts
+        {t("acctDetailAll")}
       </Link>
       <div className="page-heading">
         <PageHeader
           title={a.name}
-          description={`${a.institution_name || a.type}${a.is_active ? "" : " · Archived"}`}
+          description={`${a.institution_name || typeLabel(a.type)}${a.is_active ? "" : t("acctsArchivedSuffix")}`}
         />
         <Button variant="outline" onClick={() => setEditAccount(true)}>
           <Pencil size={16} />
-          Edit account
+          {t("acctDetailEdit")}
         </Button>
       </div>
       <section className="card-surface mb-6 p-6 sm:p-8">
-        <p className="eyebrow">CURRENT BALANCE</p>
+        <p className="eyebrow">{t("acctDetailBalance")}</p>
         <p className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
           <Money value={a.balance} />
         </p>
+        <div className="mt-3">
+          <ReconcileBadge
+            showAsOf
+            status={statuses.data?.find((s) => s.account_id === accountId)}
+          />
+        </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Opening balance <Money value={a.initial_balance} /> · {formatDateID(a.opening_date)} ·
-          Included in total wealth
+          {t("acctDetailOpening", {
+            amount: "\u0000",
+            date: formatDateID(a.opening_date),
+          })
+            .split("\u0000")
+            .flatMap((part, i) =>
+              i === 0 ? [part] : [<Money key="opening" value={a.initial_balance} />, part],
+            )}
         </p>
         {a.opening_date_assumed && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Opening date was inferred from imported history. Review it during migration
-            reconciliation.
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("acctDetailAssumed")}</p>
         )}
         <div className="mt-6 flex flex-wrap gap-2">
           <Button
@@ -92,26 +112,28 @@ function AccountDetail() {
             }}
           >
             <Plus size={16} />
-            Add entry
+            {t("navAddEntry")}
           </Button>
-          <Button variant="outline" disabled={!a.is_active} onClick={() => setCorrect(true)}>
+          <Button
+            variant="outline"
+            disabled={!a.is_active}
+            data-testid="open-reconcile"
+            onClick={() => setReconcile(true)}
+          >
             <Scale size={16} />
-            Balance correction
+            {t("reconButton")}
           </Button>
         </div>
         {!a.is_active && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Restore this account from Accounts before adding or editing entries. Its history and
-            wealth are preserved.
-          </p>
+          <p className="mt-3 text-sm text-muted-foreground">{t("acctDetailRestoreFirst")}</p>
         )}
       </section>
       <div className="metric-grid mb-8">
         {[
-          ["Income", a.income_total],
-          ["Spending", a.expense_total],
-          ["Transfer in", a.transfer_in_total],
-          ["Transfer out", a.transfer_out_total],
+          [t("acctDetailIncome"), a.income_total],
+          [t("acctDetailSpending"), a.expense_total],
+          [t("acctDetailTransferIn"), a.transfer_in_total],
+          [t("acctDetailTransferOut"), a.transfer_out_total],
         ].map(([label, value]) => (
           <div key={String(label)} className="metric-card">
             <p className="text-xs text-muted-foreground">{label}</p>
@@ -121,9 +143,40 @@ function AccountDetail() {
           </div>
         ))}
       </div>
-      <h2 className="mb-4 text-lg font-extrabold tracking-tight">Account activity</h2>
+      <section className="card-surface mb-8 p-5" data-testid="reconcile-history">
+        <h2 className="text-lg font-extrabold tracking-tight">{t("reconHistoryTitle")}</h2>
+        {history.isError ? (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {t("reconHistoryError")}
+          </p>
+        ) : history.isPending ? (
+          <div className="mt-3 h-10 animate-pulse rounded-lg bg-muted" role="status" />
+        ) : history.data.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">{t("reconHistoryEmpty")}</p>
+        ) : (
+          <ul className="mt-3 divide-y-2 divide-black rounded-2xl border-2 border-black bg-white">
+            {history.data.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm"
+              >
+                <span className="font-semibold">{formatDateID(r.reconciled_date)}</span>
+                <span className="font-bold tabular-nums">
+                  {r.delta === 0
+                    ? t("reconHistoryMatch")
+                    : t("reconHistoryGap", { amount: formatSignedIDR(r.delta) })}
+                </span>
+                {r.note && (
+                  <span className="w-full break-words text-xs text-muted-foreground">{r.note}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <h2 className="mb-4 text-lg font-extrabold tracking-tight">{t("acctDetailActivity")}</h2>
       {ledger.isError ? (
-        <ErrorState title="History unavailable" retry={() => void ledger.refetch()} />
+        <ErrorState title={t("acctDetailHistoryError")} retry={() => void ledger.refetch()} />
       ) : ledger.isPending ? (
         <LoadingState />
       ) : (
@@ -145,13 +198,22 @@ function AccountDetail() {
               disabled={ledger.isFetchingNextPage}
               onClick={() => void ledger.fetchNextPage()}
             >
-              Load more activity
+              {t("txLoadMore")}
             </Button>
           )}
         </>
       )}
       <EntryDialog open={open} onOpenChange={setOpen} entry={entry} defaultAccountId={accountId} />
       <AccountDialog open={editAccount} onOpenChange={setEditAccount} account={a} />
+      <ReconcileDialog
+        open={reconcile}
+        onOpenChange={setReconcile}
+        account={a}
+        onManualCorrection={() => {
+          setReconcile(false);
+          setCorrect(true);
+        }}
+      />
       <CorrectionDialog open={correct} onOpenChange={setCorrect} account={a} />
     </>
   );

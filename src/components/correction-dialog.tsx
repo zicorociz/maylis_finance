@@ -11,7 +11,10 @@ import {
   useRefreshMoney,
   type AccountBalance,
 } from "@/lib/finance";
+import { useLanguage } from "@/lib/i18n";
 import { todayISO } from "@/lib/money";
+
+/** Advanced path: a signed, dated correction typed by hand. Reconciliation is the normal path. */
 export function CorrectionDialog({
   account,
   open,
@@ -21,6 +24,7 @@ export function CorrectionDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useLanguage();
   const [amount, setAmount] = useState(0),
     [date, setDate] = useState(todayISO()),
     [reason, setReason] = useState(""),
@@ -41,7 +45,7 @@ export function CorrectionDialog({
     e.preventDefault();
     if (saving) return;
     if (!Number.isFinite(amount) || amount === 0 || reason.trim().length < 3) {
-      setError("Enter a nonzero correction and a reason.");
+      setError(t("corrErr"));
       return;
     }
     setSaving(true);
@@ -51,8 +55,8 @@ export function CorrectionDialog({
         key.current,
       );
       const synced = await refresh();
-      if (synced) toast.success("Dated correction recorded");
-      else toast.warning("Saved. Please retry loading current balances.");
+      if (synced) toast.success(t("corrOk"));
+      else toast.warning(t("corrStale"));
       onOpenChange(false);
     } catch (e) {
       setError(friendlyError(e));
@@ -64,11 +68,8 @@ export function CorrectionDialog({
     <Dialog open={open} onOpenChange={(v) => !saving && onOpenChange(v)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reconcile {account.name}</DialogTitle>
-          <DialogDescription>
-            A permanent, dated correction preserves your original opening balance. It is separate
-            from income and spending.
-          </DialogDescription>
+          <DialogTitle>{t("corrTitle", { name: account.name })}</DialogTitle>
+          <DialogDescription>{t("corrDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
           {error && (
@@ -77,19 +78,17 @@ export function CorrectionDialog({
             </p>
           )}
           <div className="space-y-2">
-            <Label htmlFor="correction-amount">Amount to add or subtract</Label>
+            <Label htmlFor="correction-amount">{t("corrAmount")}</Label>
             <CurrencyInput
               id="correction-amount"
               value={amount}
               onValueChange={setAmount}
               allowNegative
             />
-            <p className="text-xs text-muted-foreground">
-              Use a minus sign to reduce the balance, for example -25.50.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("corrAmountHint")}</p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="correction-date">Effective date</Label>
+            <Label htmlFor="correction-date">{t("corrDate")}</Label>
             <Input
               id="correction-date"
               type="date"
@@ -101,19 +100,19 @@ export function CorrectionDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="correction-reason">Reason</Label>
+            <Label htmlFor="correction-reason">{t("corrReason")}</Label>
             <Input
               id="correction-reason"
               maxLength={500}
               minLength={3}
               required
               value={reason}
-              placeholder="e.g. Reconciled against my bank statement"
+              placeholder={t("corrReasonPlaceholder")}
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
           <Button type="submit" className="w-full" disabled={saving}>
-            {saving ? "Recording…" : "Record correction"}
+            {saving ? t("corrSaving") : t("corrSubmit")}
           </Button>
         </form>
       </DialogContent>
