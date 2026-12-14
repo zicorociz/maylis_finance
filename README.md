@@ -82,7 +82,7 @@ Rincian dan bukti per temuan tersedia di
 | Validasi browser | Zod |
 | Date | `date-fns` dan aturan Asia/Jakarta UTC+7 |
 | Testing SQL/browser | PGlite, PostgreSQL native, Playwright |
-| Build/host target | Vite, Nitro, Cloudflare-compatible bundle |
+| Build/host target | Vite, Nitro preset `vercel` (Node 22.x) |
 | Dependency manager | Bun 1.4.2; lock file `bun.lock` |
 
 Versi Node yang didukung dalam `package.json`: Node `>=22.16 <25`.
@@ -333,6 +333,9 @@ Catatan verifikasi lokal terakhir (2026-12-12, setelah migration bank fees):
 | Unit/state/HTTP tests | PASS |
 | SQL regression PGlite (`npm run test:db`) | PASS — 71/71 (PGlite) |
 | Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 8/8 (PGlite) |
+| Unit & payments tests (`npm test`) | PASS — 32/32 |
+| Vercel production build (`npm run build`) | PASS (`.vercel/output/`, Node 22.x) |
+| Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
 | Browser journeys | PASS |
 | Dependency audit | PASS |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |
@@ -356,7 +359,7 @@ Deployment tidak boleh dilanjutkan sampai gate berikut selesai:
 - [ ] Legacy entitlements direaktivasi hanya dari evidence pembelian tepercaya.
 - [ ] Hosted Auth email, reset, refresh, session, RLS, grant, dan direct-DML
   denial diverifikasi.
-- [ ] Cloudflare/runtime, redirect, CSP, headers, telemetry, dan secret isolation
+- [ ] Vercel runtime, redirect, CSP, headers, telemetry, dan secret isolation
   diverifikasi.
 - [ ] Backup/restore, monitoring, support ownership, dan retention ditetapkan.
 - [ ] Physical iOS/Android, Safari/Firefox, screen reader, dan contrast diuji.

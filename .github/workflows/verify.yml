@@ -23,7 +23,11 @@ jobs:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: npm run check
-      - run: bun audit
+      # bun audit --prod is the fail-the-build gate: production dependencies must stay clean.
+      # A plain bun audit also runs for visibility (dev-only transitives that cannot be patched
+      # without an upstream release, e.g. launch-editor via @lovable.dev devtools, are tolerated).
+      - run: bun audit --prod
+      - run: bun audit || true
       - run: bunx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4

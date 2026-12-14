@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { assertBrowserKey } from "../src/lib/browser-config";
 import { secureResponse, logServerFailure } from "../src/lib/http-security";
 import { decimalAmount, toMinor, addAmounts } from "../src/lib/money";
@@ -44,4 +47,42 @@ test("Display sums preserve cents despite binary decimal addition", () => {
   assert.equal(addAmounts(0.1, 0.2), 0.3);
   assert.equal(addAmounts(12.34, -0.35), 11.99);
   assert.ok(Number.isNaN(addAmounts(NaN, 1)));
+});
+
+function* walk(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    const stat = statSync(full);
+    if (stat.isDirectory()) yield* walk(full);
+    else yield full;
+  }
+}
+
+/** The browser bundle must never get hold of a service-role or secret Supabase key. Any file
+ * that reads SUPABASE_SERVICE_ROLE_KEY belongs on the server; the easiest guarantee is for no
+ * client-reachable module to even mention the name. */
+test("No source file in src/ references the Supabase service-role key", () => {
+  const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+  const offenders: string[] = [];
+  for (const file of walk(SRC)) {
+    if (!/\.(?:ts|tsx|js|mjs)$/.test(file)) continue;
+    const text = readFileSync(file, "utf8");
+    if (text.includes("SUPABASE_SERVICE_ROLE_KEY") || /\bsupabaseAdmin\b/.test(text))
+      offenders.push(file);
+  }
+  assert.deepEqual(offenders, [], `privileged references in: ${offenders.join(", ")}`);
+});
+
+/** `.server.ts` modules are server-only; a client file (route, component, hook) that imports
+ * one would drag its code and env lookups into the browser bundle. */
+test("No non-.server.ts source file imports a .server module from src/", () => {
+  const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+  const offenders: string[] = [];
+  for (const file of walk(SRC)) {
+    if (file.endsWith(".server.ts") || file.endsWith(".server.tsx")) continue;
+    if (!/\.(?:ts|tsx)$/.test(file)) continue;
+    const text = readFileSync(file, "utf8");
+    if (/from\s+["'][^"']*\.server["']/.test(text)) offenders.push(file);
+  }
+  assert.deepEqual(offenders, [], `client files importing *.server: ${offenders.join(", ")}`);
 });

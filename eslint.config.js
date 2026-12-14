@@ -10,12 +10,13 @@ export default tseslint.config(
     ignores: [
       "dist",
       ".output",
+      ".vercel",
       ".vinxi",
-      ".wrangler",
       ".tanstack",
       "test-results",
       "playwright-report",
       "src/routeTree.gen.ts",
+      "supabase/functions/**/*.ts",
     ],
   },
   {
