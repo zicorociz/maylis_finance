@@ -22,7 +22,7 @@ const json = (status: number, body: Record<string, unknown>) =>
 
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
-  const serverKey = Deno.env.get("MIDTRANS_SERVER_KEY");
+  const serverKey = Deno.env.get("MIDTRANS_SIGNATURE_KEY") ?? Deno.env.get("MIDTRANS_SERVER_KEY");
   const price = Number(Deno.env.get("PRO_PRICE_IDR"));
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
