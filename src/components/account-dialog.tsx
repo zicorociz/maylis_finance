@@ -25,7 +25,7 @@ import { CurrencyInput } from "@/components/currency-input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import {
-  ACCOUNT_TYPE_LABEL,
+  ACCOUNT_TYPES,
   INSTITUTIONS,
   createAccount,
   friendlyError,
@@ -301,7 +301,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(Object.keys(ACCOUNT_TYPE_LABEL) as AccountType[]).map((kind) => (
+                    {ACCOUNT_TYPES.map((kind) => (
                       <SelectItem key={kind} value={kind}>
                         {t(TYPE_KEY[kind])}
                       </SelectItem>

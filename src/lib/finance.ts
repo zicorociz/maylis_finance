@@ -33,19 +33,10 @@ export type TransferRow = Tables<"transfers">;
 export type AccountType = "bank" | "ewallet" | "cash" | "other";
 export type FeeKind = "bi_fast" | "online" | "skn" | "rtgs" | "topup" | "atm" | "qris" | "other";
 export type TransactionType = "income" | "expense" | "interest" | "fee";
-export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
-  bank: "Bank",
-  ewallet: "E-wallet",
-  cash: "Cash",
-  other: "Other",
-};
 
-export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
-  income: "Income",
-  expense: "Expense",
-  interest: "Interest",
-  fee: "Fee",
-};
+/** Canonical display order for account type pickers. Translated labels live in
+ * src/lib/labels.ts (useLabels().typeLabel); do NOT re-introduce English constants here. */
+export const ACCOUNT_TYPES: readonly AccountType[] = ["bank", "ewallet", "cash", "other"] as const;
 
 export const INSTITUTIONS = [
   "BCA",
@@ -188,16 +179,18 @@ export function entryFlavor(
 ): Exclude<LedgerKindFilter, "all"> {
   return entry.flavor;
 }
-export const FLAVOR_LABEL: Record<Exclude<LedgerKindFilter, "all">, string> = {
-  income: "Income",
-  expense: "Expense",
-  interest: "Interest",
-  fee: "Bank fee",
-  transfer: "Transfer",
-  withdrawal: "Cash withdrawal",
-  deposit: "Cash deposit",
-  adjustment: "Balance correction",
-};
+/** Canonical display order for ledger-kind pickers. Translated labels live in
+ * src/lib/labels.ts (useLabels().flavorLabel). */
+export const LEDGER_FLAVORS: readonly Exclude<LedgerKindFilter, "all">[] = [
+  "income",
+  "expense",
+  "interest",
+  "fee",
+  "transfer",
+  "withdrawal",
+  "deposit",
+  "adjustment",
+] as const;
 export function entryEffectOnAccount(e: LedgerEntry, id: string): number {
   if (e.kind === "adjustment") return e.accountId === id ? e.amount : 0;
   if (e.kind === "transaction") {

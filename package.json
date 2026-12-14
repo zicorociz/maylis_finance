@@ -49,9 +49,9 @@
     "@supabase/supabase-js": "^2.112.2",
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/react-query": "^5.101.1",
-    "@tanstack/react-router": "1.170.18",
-    "@tanstack/react-start": "1.168.32",
-    "@tanstack/router-plugin": "1.168.23",
+    "@tanstack/react-router": "1.170.41",
+    "@tanstack/react-start": "1.168.60",
+    "@tanstack/router-plugin": "1.168.42",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -72,7 +72,7 @@
     "tw-animate-css": "^1.3.4",
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",
@@ -95,7 +95,7 @@
     "tsx": "4.20.6",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^8.2.0"
+    "vite": "^8.4.2"
   },
   "version": "2.0.0",
   "engines": {
@@ -103,9 +103,17 @@
   },
   "packageManager": "bun@1.4.2",
   "overrides": {
-    "brace-expansion@^1": "1.1.18",
-    "brace-expansion@^5": "5.0.9",
+    "brace-expansion@^1": "1.1.21",
+    "brace-expansion@^5": "5.0.12",
     "js-yaml": "4.3.2",
-    "nanoid@^3": "3.3.18"
+    "minimatch@^10": "11.0.12",
+    "nanoid@^3": "3.3.18",
+    "seroval": "1.9.1",
+    "seroval-plugins": "1.9.0",
+    "cross-spawn@^7": "7.1.1",
+    "shell-quote@^1": "1.11.0",
+    "source-map-js@^1": "1.2.2",
+    "ws@^8": "8.23.0",
+    "zod@^4": "4.6.7"
   }
 }

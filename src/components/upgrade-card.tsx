@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createProCheckoutUrl } from "@/lib/checkout";
@@ -18,16 +18,22 @@ export function UpgradeCard({ reason, compact = false, className }: Props) {
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // React batches setBusy; a double-click two frames apart can land the second onClick
+  // before the button re-renders as disabled, so guard synchronously with a ref.
+  const inFlight = useRef(false);
 
   async function start() {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
       window.location.assign(await createProCheckoutUrl());
+      // Keep busy=true on success; the page is about to unload for the hosted checkout.
     } catch {
       setError(t("proCheckoutError"));
       setBusy(false);
+      inFlight.current = false;
     }
   }
 
@@ -62,6 +68,7 @@ export function UpgradeCard({ reason, compact = false, className }: Props) {
         className="mt-3 h-11 w-full bg-black text-white hover:bg-black/90"
         onClick={() => void start()}
         disabled={busy}
+        aria-busy={busy}
         data-testid="upgrade-button"
       >
         {busy ? t("proUpgrading") : t("proUpgrade")}

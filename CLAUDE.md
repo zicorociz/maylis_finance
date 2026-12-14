@@ -64,7 +64,19 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 - **UI**: `upgrade-card.tsx`, plan/bahasa/pasang-app di Settings, state terkunci di kartu kebocoran dan dialog akun.
 - **PWA**: `public/manifest.webmanifest`, ikon, `sw.js` (hanya aset statis), `offline.html`, install prompt (`src/lib/pwa.ts`).
 - **Lokalisasi**: semua halaman app + auth + nav + kategori default (tampilan saja via `src/lib/labels.ts`). Meta `<title>` per-halaman masih statis.
-- **Verifikasi (PGlite lokal, bukan hosted)**: typecheck · lint 0 error · `npm test` 25/25 · `test:db` 71/71 · `test:upgrade` 8/8 · e2e 36.
+
+---
+
+### ✅ Langkah 4 — Audit produksi + migrasi ke Vercel (selesai 2026-12-13)
+
+- **Deploy target** diubah dari Cloudflare → Vercel. Preset Nitro di-pin di `vite.config.ts` (`nitro: { preset: "vercel" }`). `vercel.json` memasang baseline security headers di semua route (termasuk aset statis). `.wrangler/`/`.output/` dihapus, `.gitignore` disesuaikan untuk `.vercel/`.
+- **Keamanan dependensi**: `bun audit --prod` → **0 vuln** (sebelumnya 10 vuln). Override seroval 1.9.1 + seroval-plugins 1.9.0 + brace-expansion + minimatch + ws + shell-quote + cross-spawn + source-map-js + zod. Zod direct dep dinaikkan ke v4.6.7 (kode kompatibel). `@tanstack/react-router` 1.170.41 + `router-plugin` 1.168.42 untuk alignment dengan `react-start@1.168.60`. 3 warning dev-only tersisa (launch-editor via Lovable devtools) — tidak masuk production bundle, di-toleransi di CI dengan `bun audit || true`.
+- **Edge Functions**: migrasi dari `node:buffer`/`node:crypto` ke Web Crypto API; nonce 12-char hex via `crypto.randomUUID` (anti-tabrakan); CORS allowlist exact origin (bukan `*` wildcard); `callbacks.finish` eksplisit ke `${APP_URL}/app/settings?paid=1`; signature-tidak-valid → `200 ignored` (bukan 401); hanya satu nama env `MIDTRANS_SERVER_KEY` (bukan dua).
+- **Dead code privileged dihapus**: `src/integrations/supabase/client.server.ts` + `auth-middleware.ts` (tidak pernah diimpor; mereferensikan `SUPABASE_SERVICE_ROLE_KEY` yang tidak boleh di-set di Vercel).
+- **UI**: `UpgradeCard` pakai `useRef` sebagai guard double-submit sinkron (batch state React tidak cukup). Pesan error Supabase client tidak membocorkan nama variable env ke browser.
+- **Dokumentasi**: `docs/DEPLOYMENT_RUNBOOK.md` di-rewrite untuk Vercel. `docs/PRO_AND_PAYMENTS.md` + checklist sandbox→production. `.env.example` memisahkan public/server/Edge Function secrets dengan jelas.
+- **Tes baru**: `tests/payments.test.ts` (PAY-01..06), `tests/vercel-build.test.ts` (BUILD-01, BUILD-02), `tests/hardening.test.ts` (no-service-role-in-src, no-client-imports-server).
+- **Verifikasi (PGlite lokal, bukan hosted)**: typecheck · lint 0 error · `npm test` 32/32 · `test:db` 71/71 · `test:upgrade` 8/8 · `bun audit --prod` 0 vuln · `npm run build` PASS (`.vercel/output/`, Node 22.x).
 
 ---
 
