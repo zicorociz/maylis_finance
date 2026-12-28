@@ -4,37 +4,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
-// Neo-Brutalism: hard black border, hard (blur-free) shadow, "press" effect on hover.
-const pressable =
-  "border-black hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000000] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none";
-
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-black text-sm font-semibold cursor-pointer transition-all disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-transparent text-sm font-semibold cursor-pointer transition-colors disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4",
   {
     variants: {
       variant: {
-        default: `bg-primary text-primary-foreground shadow-[4px_4px_0px_0px_#000000] ${pressable}`,
-        destructive: `bg-destructive text-destructive-foreground shadow-[4px_4px_0px_0px_#000000] ${pressable}`,
-        outline: `bg-white text-[#111111] shadow-[4px_4px_0px_0px_#000000] hover:bg-accent ${pressable}`,
-        secondary: `bg-secondary text-secondary-foreground shadow-[4px_4px_0px_0px_#000000] hover:bg-accent ${pressable}`,
-        ghost: "border-transparent hover:border-black hover:bg-accent hover:text-accent-foreground",
-        link: "border-transparent font-bold text-[#111111] underline-offset-4 hover:underline",
+        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        outline: "border-input bg-card text-foreground hover:bg-accent",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-brand underline-offset-4 hover:underline",
       },
       size: {
         default: "h-11 px-6 py-3",
         sm: "h-8 rounded-lg px-3 text-xs",
         lg: "h-12 rounded-xl px-8",
-        icon: "h-9 w-9",
+        icon: "size-11 rounded-full [&_svg:not([class*=size-])]:size-5",
       },
     },
-    compoundVariants: [
-      {
-        variant: ["default", "destructive", "outline", "secondary"],
-        size: ["sm", "icon"],
-        className:
-          "shadow-[2px_2px_0px_0px_#000000] hover:shadow-[1px_1px_0px_0px_#000000] active:shadow-none",
-      },
-    ],
     defaultVariants: {
       variant: "default",
       size: "default",

@@ -1,7 +1,7 @@
 /* Maylis service worker: caches static assets only.
  * It never touches cross-origin requests (Supabase), non-GET requests, RPC/API calls or
  * HTML documents, so no financial or personal data is ever stored by the worker. */
-const VERSION = "maylis-static-v1";
+const VERSION = "maylis-static-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"];
 

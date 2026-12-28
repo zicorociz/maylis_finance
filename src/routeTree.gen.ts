@@ -17,7 +17,9 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppBudgetRouteImport } from './routes/app.budget'
+import { Route as AppMoneyPlanRouteImport } from './routes/app.money-plan'
 import { Route as AppOnboardingRouteImport } from './routes/app.onboarding'
+import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as AppTransactionsRouteImport } from './routes/app.transactions'
 import { Route as AppAccountsIndexRouteImport } from './routes/app.accounts.index'
@@ -63,9 +65,19 @@ const AppBudgetRoute = AppBudgetRouteImport.update({
   path: '/budget',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMoneyPlanRoute = AppMoneyPlanRouteImport.update({
+  id: '/money-plan',
+  path: '/money-plan',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOnboardingRoute = AppOnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportRoute = AppReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -97,7 +109,9 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/app/budget': typeof AppBudgetRoute
+  '/app/money-plan': typeof AppMoneyPlanRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/report': typeof AppReportRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/transactions': typeof AppTransactionsRoute
   '/app/': typeof AppIndexRoute
@@ -111,7 +125,9 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/app/budget': typeof AppBudgetRoute
+  '/app/money-plan': typeof AppMoneyPlanRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/report': typeof AppReportRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/transactions': typeof AppTransactionsRoute
   '/app': typeof AppIndexRoute
@@ -127,7 +143,9 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/app/budget': typeof AppBudgetRoute
+  '/app/money-plan': typeof AppMoneyPlanRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/report': typeof AppReportRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/transactions': typeof AppTransactionsRoute
   '/app/': typeof AppIndexRoute
@@ -144,7 +162,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/app/budget'
+    | '/app/money-plan'
     | '/app/onboarding'
+    | '/app/report'
     | '/app/settings'
     | '/app/transactions'
     | '/app/'
@@ -158,7 +178,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/app/budget'
+    | '/app/money-plan'
     | '/app/onboarding'
+    | '/app/report'
     | '/app/settings'
     | '/app/transactions'
     | '/app'
@@ -173,7 +195,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/app/budget'
+    | '/app/money-plan'
     | '/app/onboarding'
+    | '/app/report'
     | '/app/settings'
     | '/app/transactions'
     | '/app/'
@@ -248,11 +272,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBudgetRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/money-plan': {
+      id: '/app/money-plan'
+      path: '/money-plan'
+      fullPath: '/app/money-plan'
+      preLoaderRoute: typeof AppMoneyPlanRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/onboarding': {
       id: '/app/onboarding'
       path: '/onboarding'
       fullPath: '/app/onboarding'
       preLoaderRoute: typeof AppOnboardingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/report': {
+      id: '/app/report'
+      path: '/report'
+      fullPath: '/app/report'
+      preLoaderRoute: typeof AppReportRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/settings': {
@@ -288,7 +326,9 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppBudgetRoute: typeof AppBudgetRoute
+  AppMoneyPlanRoute: typeof AppMoneyPlanRoute
   AppOnboardingRoute: typeof AppOnboardingRoute
+  AppReportRoute: typeof AppReportRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -298,7 +338,9 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppBudgetRoute: AppBudgetRoute,
+  AppMoneyPlanRoute: AppMoneyPlanRoute,
   AppOnboardingRoute: AppOnboardingRoute,
+  AppReportRoute: AppReportRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
   AppIndexRoute: AppIndexRoute,

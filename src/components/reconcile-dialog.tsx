@@ -117,8 +117,8 @@ export function ReconcileDialog({
         </DialogHeader>
         {result ? (
           <div className="space-y-4" data-testid="reconcile-result">
-            <div className="rounded-2xl border-2 border-black bg-[#F7F3EB] p-4">
-              <p className="text-base font-extrabold">
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <p className="text-base font-bold">
                 {result.delta === 0
                   ? t("reconResultMatch")
                   : t("reconResultCorrection", { amount: formatSignedIDR(result.delta) })}
@@ -137,7 +137,7 @@ export function ReconcileDialog({
         ) : (
           <form onSubmit={submit} className="space-y-4">
             {error && (
-              <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+              <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
                 {error}
               </p>
             )}
@@ -180,7 +180,7 @@ export function ReconcileDialog({
               />
             </div>
             <div
-              className="rounded-2xl border-2 border-black bg-[#F7F3EB] p-4 text-sm"
+              className="rounded-2xl border border-border bg-surface p-4 text-sm"
               data-testid="reconcile-preview"
               aria-live="polite"
             >
@@ -208,7 +208,7 @@ export function ReconcileDialog({
                 <p className="mt-2 text-xs text-muted-foreground">{t("reconPreviewLoading")}</p>
               )}
               {preview.isError && (
-                <p role="alert" className="mt-2 text-xs font-bold text-destructive">
+                <p role="alert" className="mt-2 text-xs font-bold text-danger">
                   {t("reconPreviewError")}
                 </p>
               )}
@@ -218,7 +218,16 @@ export function ReconcileDialog({
               )}
             </div>
             <p className="text-xs text-muted-foreground">{t("reconTrustNote")}</p>
-            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t-2 border-black bg-white px-6 py-3">
+            {onManualCorrection && (
+              <button
+                type="button"
+                onClick={onManualCorrection}
+                className="min-h-11 w-full text-center text-xs font-bold underline underline-offset-2"
+              >
+                {t("reconManualLink")}
+              </button>
+            )}
+            <div className="sticky -bottom-6 -mx-6 -mb-6 flex gap-2 border-t border-border bg-card px-6 py-3">
               <Button
                 type="button"
                 variant="outline"
@@ -235,15 +244,6 @@ export function ReconcileDialog({
                 {saving ? t("reconSaving") : t("reconSubmit")}
               </Button>
             </div>
-            {onManualCorrection && (
-              <button
-                type="button"
-                onClick={onManualCorrection}
-                className="min-h-11 w-full text-center text-xs font-bold underline underline-offset-2"
-              >
-                {t("reconManualLink")}
-              </button>
-            )}
           </form>
         )}
       </DialogContent>

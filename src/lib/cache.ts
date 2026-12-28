@@ -6,6 +6,7 @@ export const MONEY_QUERY_ROOTS = [
   "dashboard",
   "reconciliation",
   "fee-leak",
+  "pockets",
 ] as const;
 export async function refreshMoneyQueries(client: QueryClient): Promise<boolean> {
   const results = await Promise.allSettled(

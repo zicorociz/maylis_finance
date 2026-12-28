@@ -1,6 +1,6 @@
 import { Money, usePrivacy } from "@/lib/privacy";
 import { useLanguage } from "@/lib/i18n";
-import { useLabels } from "@/lib/labels";
+import { POCKET_LABEL, useLabels } from "@/lib/labels";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
@@ -110,6 +110,12 @@ export function TransactionDetailDialog({
                   <Row label={t("tdAccount")} value={accountName(entry.accountId)} />
                 )}
                 <Row label={t("tdFee")} value={<Money value={entry.fee} />} />
+                {flavor === "expense" && (
+                  <Row
+                    label={t("sourceTitle")}
+                    value={t(POCKET_LABEL[entry.pocket ?? "bulanan"])}
+                  />
+                )}
                 <Row label={t("tdDate")} value={formatDateID(entry.date)} />
                 <Row
                   label={t("tdNote")}

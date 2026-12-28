@@ -56,16 +56,12 @@ test("Mobile dashboard and entry dialog fit 320 375 390 430 pixels", async ({ br
     for (const width of [320, 375, 390, 430]) {
       await f.page.setViewportSize({ width, height: 844 });
       await f.page.goto("/app");
-      const hubAdd = f.page.getByTestId("hub-add-entry");
-      const hubDashboard = f.page.getByTestId("hub-open-dashboard");
-      await expect(hubAdd).toBeVisible();
-      await expect(hubDashboard).toBeVisible();
       await expect(f.page.getByTestId("hub-total-money")).toHaveText("Rp12.150.000");
-      // Above the fold: both big buttons end well clear of the 844px viewport's bottom navigation.
-      for (const button of [hubAdd, hubDashboard]) {
-        const b = await button.boundingBox();
-        expect(b!.y + b!.height).toBeLessThanOrEqual(844 - 60);
-        expect(b!.height).toBeGreaterThanOrEqual(88);
+      // Total money, both main actions and the shortcuts need no scrolling.
+      for (const id of ["hub-total-money", "hub-add-income", "hub-add-expense", "quick-buy"]) {
+        const b = await f.page.getByTestId(id).boundingBox();
+        expect(b!.y + b!.height, id).toBeLessThanOrEqual(844 - 70);
+        if (id !== "hub-total-money") expect(b!.height).toBeGreaterThanOrEqual(48);
       }
       expect(await f.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -332,10 +328,14 @@ test("Empty dashboard has a working account action", async ({ browser }) => {
   const f = await fixture(browser, { empty: true });
   try {
     await f.page.goto("/app");
+    const addAccount = f.page.getByRole("button", { name: "Add an account", exact: true });
+    await addAccount.click();
+    await expect(f.page.getByRole("dialog")).toBeVisible();
+    await f.page.getByRole("button", { name: "Close", exact: true }).click();
     await openDashboard(f.page);
     await expect(f.page.getByRole("heading", { name: "Your money deserves a home" })).toBeVisible();
     await screenshot(f.page, "empty-dashboard");
-    await f.page.getByRole("button", { name: "Add an account", exact: true }).click();
+    await addAccount.click();
     await expect(f.page.getByRole("dialog")).toBeVisible();
   } finally {
     await f.close();
@@ -479,63 +479,128 @@ test("Income with a larger fee previews and saves a net loss accurately", async 
   }
 });
 
-test("Quick hub: two big actions, dashboard toggle and back button", async ({ browser }) => {
+test("Home: hero shortcuts prefill the entry, the report and settings are one tap away", async ({
+  browser,
+}) => {
   const f = await fixture(browser);
   try {
+    await f.page.setViewportSize({ width: 390, height: 844 });
     await f.page.goto("/app");
-    await expect(f.page.getByRole("heading", { name: /^Hi, / })).toBeVisible();
+    await expect(f.page.getByRole("heading", { name: /^Hi, Alya/ })).toBeVisible();
     await expect(f.page.getByTestId("hub-total-money")).toHaveText("Rp12.150.000");
-    await expect(f.page.getByTestId("total-wealth")).toHaveCount(0);
+    await expect(f.page.getByRole("heading", { name: "Recent transactions" })).toBeVisible();
 
-    // Big button 1 opens the existing EntryDialog straight from the hub.
-    await f.page.getByTestId("hub-add-entry").click();
-    await expect(f.page.getByRole("dialog")).toBeVisible();
-    await expect(f.page.getByRole("button", { name: "Expense Money going out" })).toBeVisible();
-    await f.page.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(f.page.getByRole("dialog")).toHaveCount(0);
+    const dialog = f.page.getByRole("dialog");
+    for (const [button, title] of [
+      [f.page.getByTestId("hub-add-income"), "Income"],
+      [f.page.getByTestId("hub-add-expense"), "Expense"],
+      [f.page.getByRole("button", { name: "Transfer", exact: true }), "Transfer"],
+      [f.page.getByRole("button", { name: "Withdraw", exact: true }), "Cash withdrawal"],
+    ] as const) {
+      await button.click();
+      await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(title);
+      await expect(dialog.locator("#entry-amount")).toBeVisible();
+      // "Change type" goes back to the full list and the shortcut is not applied again.
+      await dialog.getByRole("button", { name: "Change type" }).click();
+      await expect(dialog.getByRole("button", { name: "Expense Money going out" })).toBeVisible();
+      await f.page.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
 
-    // Big button 2 reveals the complete dashboard.
+    // The eye hides every amount.
+    await f.page.getByRole("button", { name: "Hide amounts" }).click();
+    await expect(f.page.locator("main")).not.toContainText(/Rp\d/);
+    await f.page.getByRole("button", { name: "Show amounts" }).click();
+
     await openDashboard(f.page);
     await expect(f.page.getByTestId("total-wealth")).toHaveText("Rp12.150.000");
     await expect(f.page.getByText("Balances and recorded flows agree.")).toBeVisible();
-    await expect(f.page.getByText("Spending rhythm")).toBeVisible();
-    await expect(f.page.getByText("Recent activity")).toBeVisible();
+    await f.page.getByRole("link", { name: "Back to Home" }).click();
+    await f.page.getByRole("link", { name: "Settings" }).click();
+    await expect(f.page.getByTestId("theme-section")).toBeVisible();
+    await expect(f.page.getByTestId("plan-section")).toBeVisible();
 
-    // The dashboard keeps a quick "Isi Data" action ...
-    await f.page.getByRole("button", { name: "Add Data", exact: true }).click();
-    await expect(f.page.getByRole("dialog")).toBeVisible();
-    await f.page.getByRole("button", { name: "Close", exact: true }).click();
-
-    // ... and a way back to the hub.
-    await f.page.getByRole("button", { name: "Back to Quick Hub" }).click();
-    await expect(f.page.getByTestId("hub-open-dashboard")).toBeVisible();
-    await expect(f.page.getByTestId("total-wealth")).toHaveCount(0);
+    const nav = f.page.getByRole("navigation", { name: "Mobile navigation" });
+    await expect(nav.getByRole("link")).toHaveText(["Home", "Accounts", "Activity", "Pockets"]);
+    // Settings stays reachable from the header of every other page.
+    for (const page of ["Accounts", "Activity", "Pockets"]) {
+      await nav.getByRole("link", { name: page }).click();
+      await expect(
+        f.page.getByRole("banner").getByRole("link", { name: "Settings" }),
+      ).toBeVisible();
+    }
     expect(f.pageErrors).toEqual([]);
   } finally {
     await f.close();
   }
 });
 
-test("Quick hub speaks Indonesian by default and every hub string is translated", async ({
-  browser,
-}) => {
+test("Home speaks Indonesian by default", async ({ browser }) => {
   const f = await fixture(browser, { lang: "id" });
   try {
+    await f.page.setViewportSize({ width: 390, height: 844 });
     await f.page.goto("/app");
     await expect(f.page.getByRole("heading", { name: /^Halo, Alya/ })).toBeVisible();
-    await expect(f.page.getByText("Mau ngapain hari ini?")).toBeVisible();
-    await expect(f.page.getByText("Isi Data Baru")).toBeVisible();
-    await expect(f.page.getByText("Buka Rincian Dashboard")).toBeVisible();
-    await f.page.getByTestId("hub-add-entry").click();
-    await expect(f.page.getByRole("button", { name: "Pengeluaran Uang keluar" })).toBeVisible();
-    await expect(
-      f.page.getByRole("button", { name: "Tarik Tunai Ambil tunai dari ATM" }),
-    ).toBeVisible();
+    for (const text of ["Total uang", "Aksi cepat", "Mau beli", "Atur pos uangmu"])
+      await expect(f.page.getByText(text, { exact: true }).first()).toBeVisible();
+    await f.page.getByTestId("hub-add-expense").click();
+    await expect(f.page.getByRole("dialog").getByRole("heading", { level: 2 })).toHaveText(
+      "Pengeluaran",
+    );
     expect(f.pageErrors).toEqual([]);
   } finally {
     await f.close();
   }
 });
+
+test("Black Mode is saved, survives a reload without a white flash and follows other tabs", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.setViewportSize({ width: 390, height: 844 });
+    const color = () => f.page.locator('meta[name="theme-color"]').getAttribute("content");
+    const background = () => f.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await f.page.goto("/app");
+    expect(await background()).toBe("rgb(248, 250, 252)");
+    await f.page.getByRole("button", { name: "Switch to Black Mode" }).click();
+    expect(await background()).toBe("rgb(9, 9, 11)");
+    expect(await color()).toBe("#09090b");
+
+    // Record the theme at the moment <body> first exists, before the app's own code has run.
+    await f.page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.body) return;
+        observer.disconnect();
+        (window as unknown as { firstDark: boolean }).firstDark =
+          document.documentElement.classList.contains("dark");
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await f.page.reload();
+    expect(
+      await f.page.evaluate(() => (window as unknown as { firstDark: boolean }).firstDark),
+    ).toBe(true);
+    await expect(f.page.getByTestId("home-hero")).toBeVisible();
+    expect(await background()).toBe("rgb(9, 9, 11)");
+    expect(await color()).toBe("#09090b");
+    await expect(f.page.locator('meta[name="theme-color"]')).toHaveCount(1);
+
+    const other = await f.context.newPage();
+    await other.goto("/app/settings");
+    const choice = other.getByTestId("theme-section");
+    await expect(choice.getByRole("button", { name: "Black" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await choice.getByRole("button", { name: "White" }).click();
+    await expect.poll(background).toBe("rgb(248, 250, 252)");
+    await expect.poll(color).toBe("#f8fafc");
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
 test("Reconcile: server previews the gap, saves it, and the badge and history update", async ({
   browser,
 }) => {
@@ -717,7 +782,7 @@ test("Landing stays visible for visitors without a session", async ({ browser })
   const f = await fixture(browser, { anonymous: true });
   try {
     await f.page.goto("/");
-    await expect(f.page.getByRole("heading", { level: 1 })).toContainText("Your money.");
+    await expect(f.page.getByRole("heading", { level: 1 })).toContainText("safe to spend today");
     await expect(f.page.getByRole("link", { name: "Log in" })).toBeVisible();
     await f.page.waitForTimeout(1000);
     await expect(f.page).toHaveURL(/\/$/);
@@ -841,3 +906,214 @@ test("Register: verification step can go back to login or edit the email", async
     await f.close();
   }
 });
+
+test("Pockets: honest empty state, set aside, daily figure, payday and narrow screens", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.page.goto("/app");
+    const banner = f.page.getByTestId("home-banner");
+    await expect(banner).toContainText("Set up your pockets");
+    await expect(f.page.getByTestId("home-pockets")).toHaveCount(0);
+    await banner.click();
+    await expect(f.page).toHaveURL(/\/app\/money-plan$/);
+    await expect(f.page.getByTestId("pocket-daily")).toHaveCount(0);
+    await expect(f.page.getByTestId("purchase-simulator")).toHaveCount(0);
+
+    await f.page.getByRole("button", { name: "Set up pockets" }).click();
+    const dialog = f.page.getByRole("dialog");
+    await dialog.getByLabel("Emergency fund").fill("10000000");
+    await dialog.getByLabel("Savings").fill("3000000");
+    await expect(dialog.getByTestId("pocket-form-over")).toContainText("Rp850.000");
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    await dialog.getByLabel("Emergency fund").fill("5000000");
+    await expect(dialog.getByTestId("pocket-form-left")).toHaveText("Rp4.150.000");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(f.page.getByTestId("pocket-monthly")).toContainText("Rp4.150.000");
+    await expect(f.page.getByTestId("pocket-savings")).toContainText("Rp3.000.000");
+    await expect(f.page.getByTestId("pocket-daily")).toContainText("Already spent today: Rp35.000");
+
+    await f.page.getByLabel("Payday", { exact: true }).selectOption("31");
+    await expect(f.page.getByText("Settings saved")).toBeVisible();
+    await expect(f.page.getByLabel("Payday", { exact: true })).toHaveValue("31");
+    const period = await f.page.getByTestId("payday-period").textContent();
+    const days = /, (\d+) day/.exec(period!)![1];
+    await expect(f.page.getByTestId("pocket-daily")).toContainText(`Split over ${days} day(s)`);
+
+    await f.page.getByRole("button", { name: "Pocket settings" }).click();
+    await dialog.getByLabel("Estimated monthly spending").fill("2000000");
+    await dialog.getByLabel("Who depends on your income?").selectOption("single");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(f.page.getByTestId("ef-progress")).toContainText("83%"); // Rp5 jt of 3 x Rp2 jt
+    expect(f.unexpected).toEqual([]);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Buying something: compare monthly and savings, record it, then edit its pocket", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.asUser(() =>
+      f.db.query("select public.set_pockets(5000000,3000000,0,0,gen_random_uuid())"),
+    );
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.page.goto("/app");
+    await expect(f.page.getByTestId("home-pockets")).toContainText("Rp4.150.000");
+    await f.page.getByTestId("quick-buy").click();
+    const sim = f.page.getByTestId("purchase-simulator");
+    await expect(sim).toBeInViewport();
+    await sim.getByLabel("Price").fill("800000");
+    await sim.getByLabel("Item name (optional)").fill("Running shoes");
+    const monthly = sim.getByTestId("buy-bulanan"),
+      savings = sim.getByTestId("buy-tabungan");
+    await expect(monthly).toContainText("Rp3.350.000");
+    await expect(monthly).toContainText("was Rp4.150.000");
+    await expect(savings).toContainText("Rp2.200.000");
+    await expect(savings).toContainText("Rp4.150.000");
+    await expect(sim.getByTestId("buy-accounts")).toContainText("Everyday, Rainy day");
+    expect(f.requests.some((r) => r.path.endsWith("/mutate_entry"))).toBe(false);
+
+    await sim.getByLabel("Price").fill("3500000");
+    await expect(savings).toContainText("Short Rp500.000");
+    await expect(savings.getByRole("button")).toBeDisabled();
+    await sim.getByLabel("Price").fill("4200000");
+    await expect(monthly).toContainText("Over budget");
+    await sim.getByLabel("Price").fill("800000");
+
+    await savings.getByRole("button").click();
+    const dialog = f.page.getByRole("dialog");
+    await expect(dialog.locator("#entry-amount")).toHaveValue("800000");
+    await expect(dialog.locator("#entry-desc")).toHaveValue("Running shoes");
+    await expect(dialog.getByRole("radio", { name: /^Savings/ })).toBeChecked();
+    await expect(dialog.getByTestId("source-effect")).toContainText("Rp2.200.000 left");
+    await dialog.locator("#entry-category").click();
+    await f.page.getByRole("option", { name: "Shopping", exact: true }).click();
+    await dialog.getByRole("button", { name: "Save expense" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(f.page.getByTestId("pocket-savings")).toContainText("Rp2.200.000");
+    await expect(f.page.getByTestId("pocket-monthly")).toContainText("Rp4.150.000");
+    expect(f.requests.find((r) => r.path.endsWith("/mutate_entry"))?.body).toMatchObject({
+      p_payload: { pocket: "tabungan", amount: "800000.00" },
+    });
+
+    // The label shows in the list; editing starts from the money as it was before this entry.
+    await f.page.goto("/app/transactions");
+    const row = f.page.getByRole("button", { name: /Running shoes/ });
+    await expect(row).toContainText("Savings");
+    await row.click();
+    await f.page.getByRole("button", { name: "Edit" }).click();
+    await expect(dialog.getByRole("radio", { name: /Savings.*Rp3\.000\.000/ })).toBeChecked();
+    await dialog.getByRole("radio", { name: /^Emergency fund/ }).check();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Confirm using the emergency fund");
+    await dialog.getByLabel("I understand this lowers my emergency fund.").check();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toContainText("Emergency fund");
+    await f.page.goto("/app/money-plan");
+    await expect(f.page.getByTestId("pocket-savings")).toContainText("Rp3.000.000");
+    await expect(f.page.getByTestId("pocket-emergency")).toContainText("Rp4.200.000");
+    expect(f.unexpected).toEqual([]);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Pockets on the Free plan in Indonesian: free to use, payday is Pro, privacy hides amounts", async ({
+  browser,
+}) => {
+  const f = await fixture(browser, { plan: "free", lang: "id" });
+  try {
+    await f.asUser(() =>
+      f.db.query("select public.set_pockets(5000000,3000000,0,0,gen_random_uuid())"),
+    );
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.page.goto("/app");
+    await expect(f.page.getByTestId("home-banner")).toContainText("Naik ke Lifetime Pro");
+    await f.context.addInitScript((id) => {
+      localStorage.setItem("maylis.privacy." + id, "1");
+    }, f.uid);
+    await f.page.goto("/app/money-plan");
+    await expect(f.page.getByTestId("pocket-savings")).toContainText("••••••");
+    await expect(f.page.getByTestId("pocket-section")).not.toContainText("Rp");
+    await expect(f.page.getByTestId("payday-card").getByTestId("upgrade-card")).toBeVisible();
+    await expect(f.page.getByLabel("Tanggal gajian")).toHaveCount(0);
+    await f.page.getByLabel("Harga").fill("100000");
+    await expect(f.page.getByTestId("buy-tabungan")).not.toContainText("Rp");
+    await expect(f.page.getByTestId("buy-tabungan").getByRole("button")).toBeEnabled();
+    expect(f.unexpected).toEqual([]);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+for (const theme of ["light", "dark"] as const)
+  test(`Every screen fits 360 to 430 pixels in the ${theme} theme`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const fits = async (page: import("@playwright/test").Page, name: string) => {
+      for (const width of [360, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        const clipped = await page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((el) => {
+              const box = el.getBoundingClientRect();
+              return box.width > 0 && (box.right > innerWidth + 0.5 || box.left < -0.5);
+            })
+            .map((el) => `${el.tagName}.${el.getAttribute("class")}`),
+        );
+        expect(clipped, `${name} at ${width}px`).toEqual([]);
+        if (width === 390) await screenshot(page, `${theme}-${name}`);
+      }
+    };
+    const guest = await fixture(browser, { anonymous: true, theme, lang: "id" });
+    try {
+      for (const [path, name] of [
+        ["/", "landing"],
+        ["/login", "login"],
+      ] as const) {
+        await guest.page.goto(path);
+        await expect(guest.page.locator("h1").last()).toBeVisible();
+        await fits(guest.page, name);
+      }
+    } finally {
+      await guest.close();
+    }
+    const f = await fixture(browser, { theme, lang: "id" });
+    try {
+      await f.asUser(() =>
+        f.db.query("select public.set_pockets(5000000,3000000,0,0,gen_random_uuid())"),
+      );
+      for (const [path, name] of [
+        ["/app", "home"],
+        ["/app/accounts", "accounts"],
+        ["/app/transactions", "activity"],
+        ["/app/settings", "settings"],
+        ["/app/report", "report"],
+        ["/app/money-plan", "pockets"],
+      ] as const) {
+        await f.page.goto(path);
+        await expect(f.page.locator("main h1").first()).toBeVisible();
+        await expect(f.page.locator("main [role=status]")).toHaveCount(0);
+        if (name === "home") await expect(f.page.getByTestId("home-pockets")).toBeVisible();
+        if (name === "pockets") await f.page.getByLabel("Harga").fill("800000");
+        await fits(f.page, name);
+      }
+      await f.page.getByTestId("buy-tabungan").getByRole("button").click();
+      await expect(f.page.getByTestId("source-effect")).toBeVisible();
+      await f.page.waitForTimeout(300); // dialog fade-in
+      await fits(f.page, "entry");
+      expect(f.pageErrors).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  });

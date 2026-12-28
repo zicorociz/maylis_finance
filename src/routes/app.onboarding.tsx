@@ -50,7 +50,7 @@ function Onboarding() {
           <h1 className="display-title">
             {t("obTitleA")}
             <br />
-            <span className="text-primary">{t("obTitleB")}</span>
+            <span className="text-brand">{t("obTitleB")}</span>
           </h1>
           <p className="mt-5 max-w-md text-muted-foreground">{t("obBody")}</p>
           <ol className="mt-8 space-y-5">
@@ -60,7 +60,7 @@ function Onboarding() {
               ["03", t("obStep3"), t("obStep3Copy")],
             ].map(([n, title, copy]) => (
               <li key={n} className="flex gap-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border font-semibold text-primary">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border font-semibold text-brand">
                   {n}
                 </span>
                 <span>
@@ -72,13 +72,13 @@ function Onboarding() {
           </ol>
         </div>
         <section className="card-surface relative p-6 sm:p-9">
-          <span className="icon-tile mb-6 bg-primary/10 text-primary">
+          <span className="icon-tile mb-6 bg-tint text-brand">
             <Landmark size={27} />
           </span>
           <span className="absolute right-7 top-7 rounded-full bg-muted px-3 py-1 text-xs font-medium">
             {t("obStepBadge")}
           </span>
-          <h2 className="text-2xl font-extrabold tracking-tight">{t("obCardTitle")}</h2>
+          <h2 className="text-2xl font-bold tracking-tight">{t("obCardTitle")}</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("obCardBody")}</p>
           {accounts.isError ? (
             <ErrorState retry={() => void accounts.refetch()} />
@@ -88,7 +88,7 @@ function Onboarding() {
             <div className="mt-7">
               {accounts.data.length > 0 ? (
                 <>
-                  <p className="mb-4 flex items-center gap-2 text-sm text-primary">
+                  <p className="mb-4 flex items-center gap-2 text-sm text-brand">
                     <Check size={18} />
                     {t("obReady")}
                   </p>

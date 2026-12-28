@@ -65,11 +65,16 @@ export function todayISO(now = new Date()): string {
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
+let dateLocale = "en-GB";
+/** Dates follow the interface language; the language provider keeps this in step. */
+export function setDateLanguage(lang: "id" | "en") {
+  dateLocale = lang === "id" ? "id-ID" : "en-GB";
+}
 export function formatDateID(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return Number.isNaN(d.getTime())
     ? date
-    : new Intl.DateTimeFormat("en-GB", {
+    : new Intl.DateTimeFormat(dateLocale, {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -82,4 +87,11 @@ export function formatDayLabel(date: string): string {
   const y = new Date(today + "T00:00:00Z");
   y.setUTCDate(y.getUTCDate() - 1);
   return date === y.toISOString().slice(0, 10) ? "Yesterday" : formatDateID(date);
+}
+
+/** Rp1.000 expressed in minor units (sen). */
+const THOUSAND_RUPIAH = 100_000;
+/** Targets round up to whole Rp1.000, on integer minor units. */
+export function roundUpThousand(minor: number): number {
+  return Math.ceil(minor / THOUSAND_RUPIAH) * THOUSAND_RUPIAH;
 }

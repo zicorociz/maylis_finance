@@ -1,4 +1,5 @@
 /** Database RPCs own financial writes; all owned accounts remain in wealth. */
+import { useEffect } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, Json } from "@/integrations/supabase/types";
@@ -7,15 +8,18 @@ import {
   categorySchema,
   ledgerPageSchema,
   mapFeeLeak,
+  mapPocketSummary,
   moneyValue,
   reconcileResultSchema,
   reconciliationRowSchema,
   reconciliationStatusSchema,
   type LedgerCursor,
+  type MoneyProfile,
   type ReconcileResult,
 } from "./contracts";
 import type { AccountBalance, CategoryRow, LedgerEntry } from "./contracts";
-import { decimalAmount, toMinor } from "./money";
+import { decimalAmount, todayISO, toMinor } from "./money";
+import type { PocketSource } from "./pockets";
 import { refreshMoneyQueries } from "./cache";
 import { useAuth } from "./auth";
 export type {
@@ -23,6 +27,8 @@ export type {
   CategoryRow,
   FeeLeakReport,
   LedgerEntry,
+  MoneyProfile,
+  PocketSummary,
   ReconcileResult,
   ReconciliationRow,
   ReconciliationStatus,
@@ -287,6 +293,8 @@ export type TransactionInput = {
   date: string;
   description: string | null;
   tax?: number;
+  /** Expenses only. Left out: new entries use monthly money and edits keep their pocket. */
+  pocket?: PocketSource;
 };
 export type TransferInput = {
   fromAccountId: string;
@@ -599,4 +607,59 @@ export function useFeeLeak(
       return mapFeeLeak(data);
     },
   });
+}
+
+export function usePocketSummary(userId: string | undefined) {
+  const query = useQuery({
+    queryKey: ["pockets", userId] as const,
+    enabled: Boolean(userId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const { data, error } = await supabase.rpc("pocket_summary").abortSignal(signal);
+      if (error) throw error;
+      return mapPocketSummary(data);
+    },
+  });
+  const { data, refetch } = query;
+  const asOf = data?.asOf;
+  // The daily figure depends on the Jakarta date, so an open screen reloads after midnight.
+  useEffect(() => {
+    if (!asOf) return;
+    const timer = setInterval(() => {
+      if (todayISO() !== asOf) void refetch();
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [asOf, refetch]);
+  return query;
+}
+/** Set both pockets to the wanted amounts. The amounts on screen go along, so the server can
+ * reject a stale form. No bank money moves. */
+export async function setPockets(
+  next: { emergency: number; savings: number },
+  shown: { emergency: number; savings: number },
+  requestId: string,
+) {
+  const { error } = await supabase.rpc("set_pockets", {
+    p_emergency: decimalAmount(next.emergency),
+    p_savings: decimalAmount(next.savings),
+    p_expected_emergency: decimalAmount(shown.emergency),
+    p_expected_savings: decimalAmount(shown.savings),
+    p_request_id: requestId,
+  });
+  if (error) throw error;
+}
+/** Only the keys given are changed; null clears one. PostgreSQL validates and enforces Pro. */
+export async function saveMoneyProfile(patch: Partial<MoneyProfile>) {
+  const { manual_monthly_expense: expense, manual_ef_target: target, ...rest } = patch;
+  const { error } = await supabase.rpc("save_money_profile", {
+    p_payload: {
+      ...rest,
+      ...(expense === undefined
+        ? {}
+        : { manual_monthly_expense: expense === null ? null : decimalAmount(expense) }),
+      ...(target === undefined
+        ? {}
+        : { manual_ef_target: target === null ? null : decimalAmount(target) }),
+    },
+  });
+  if (error) throw error;
 }

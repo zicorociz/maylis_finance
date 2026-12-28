@@ -88,3 +88,17 @@ The plan is `public.profiles.plan` (`free` | `pro`). Browsers can read it but ca
 - Every profile that existed when migration `20261213000000_lifetime_pro.sql` ran was grandfathered to Pro with an audit record. Later signups start on Free.
 - Payment: the browser never holds a payment secret and never sets a plan. `create-checkout` (authenticated Edge Function) creates a Midtrans Snap order whose id embeds the member id; `payment-webhook` verifies Midtrans' SHA-512 `signature_key`, requires a settled (or accepted capture) IDR payment for exactly `PRO_PRICE_IDR`, then calls `grant_pro`. A failure returns 5xx so the provider retries; replays are harmless.
 - The service worker caches static assets only. It never caches HTML documents, API, RPC or any financial response.
+
+## Virtual pockets
+
+Emergency fund (`darurat`) and savings (`tabungan`) are labels over the combined balance, set aside without moving bank money. `account_movements` and `dashboard_summary` are untouched, so `reconciliation_gap` is unaffected.
+
+- **Stored:** `pocket_moves`, an append-only journal of amounts set aside or released, and `transactions.pocket` (`bulanan` by default, also for every earlier row). Only expenses may use another pocket.
+- **Derived:** a pocket is its moves minus the expenses it paid for (principal + fee). Monthly safe money is `max(0, total − emergency − savings)`; the daily figure divides it by the days left, today included, rounded down to Rp1. Income, bank and transfer fees, and corrections fall into monthly money.
+- **Rules:** `set_pockets` takes the member lock, an idempotency key and the amounts the screen showed (stale screens are rejected), audits, and refuses to set aside more than the total. Lowering is always allowed. An expense may not take its pocket below zero. Monthly overspending is recorded and shown as a shortage, never blocked.
+- **Period:** the Jakarta calendar month from `book_today()`, or from a custom payday (1–31; a shorter month uses its last day), which is Lifetime Pro and enforced in `save_money_profile`. Pockets carry over between periods.
+- **Average months** in `pocket_summary` exclude spending paid from savings or the emergency fund.
+- **Clients that send no `pocket`** create `bulanan` entries and keep the stored pocket on edit.
+- **Code:** `src/lib/pockets.ts` derives the figures, the purchase simulation (which records nothing) and the period; `emergency-fund.ts` derives the target (usual monthly spending × 3, 6, 9 or 12, or a manual amount; custom multiplier and manual target are Pro). Usual spending is the average of complete months with at least 5 expenses, else the member's estimate, else unknown.
+- **Period parity:** `private.pocket_period` decides the real period; `spendingPeriod` mirrors it for previews. Both run the cases in `tests/pocket-periods.json`.
+- **Unused legacy fields:** some columns and functions from migration `20261228000000` are no longer called by the app and are removed by a later migration, after this version is live.

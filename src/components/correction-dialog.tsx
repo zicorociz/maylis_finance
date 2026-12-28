@@ -73,7 +73,7 @@ export function CorrectionDialog({
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}

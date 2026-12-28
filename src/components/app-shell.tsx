@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  LayoutGrid,
+  House,
+  Layers,
   ArrowLeftRight,
   Wallet,
   Settings,
@@ -14,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
+import { ThemeToggle } from "./theme-toggle";
 import { EntryDialog } from "./entry-dialog";
 import { cn } from "@/lib/utils";
 import { signOut, useAuth } from "@/lib/auth";
@@ -21,10 +23,10 @@ import { useProfile } from "@/lib/profile";
 import { usePrivacy } from "@/lib/privacy";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
 const NAV = [
-  { to: "/app", label: "navOverview", icon: LayoutGrid },
+  { to: "/app", label: "navOverview", icon: House },
   { to: "/app/accounts", label: "navAccounts", icon: Wallet },
   { to: "/app/transactions", label: "navActivity", icon: ArrowLeftRight },
-  { to: "/app/settings", label: "navSettings", icon: Settings },
+  { to: "/app/money-plan", label: "navPockets", icon: Layers },
 ] as const satisfies readonly { to: string; label: TranslationKey; icon: unknown }[];
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useLanguage();
@@ -36,8 +38,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false),
     [leaving, setLeaving] = useState(false);
   const { hidden, toggle } = usePrivacy();
+  const home = path === "/app" || path === "/app/";
   const active = (to: string) =>
-    to === "/app" ? path === "/app" || path === "/app/" : path.startsWith(to);
+    to === "/app" ? home || path.startsWith("/app/report") : path.startsWith(to);
   async function logout() {
     if (leaving) return;
     setLeaving(true);
@@ -69,12 +72,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <item.icon size={19} />
               {t(item.label)}
-              {active(item.to) && <span className="ml-auto size-1.5 rounded-full bg-current" />}
             </Link>
           ))}
+          <Link
+            to="/app/settings"
+            aria-current={active("/app/settings") ? "page" : undefined}
+            className={cn("nav-item", active("/app/settings") && "is-active")}
+          >
+            <Settings size={19} />
+            {t("navSettings")}
+          </Link>
         </nav>
         <div className="sidebar-note">
-          <span className="mb-3 flex size-9 items-center justify-center rounded-full bg-white/60">
+          <span className="mb-3 flex size-9 items-center justify-center rounded-full bg-tint">
             <ArrowUpRight size={19} />
           </span>
           <p className="text-sm font-semibold">
@@ -101,12 +111,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </p>
       </aside>
       <div className="app-workspace">
-        <header className="app-topbar">
+        {/* On phones the home hero carries these controls itself. */}
+        <header className={cn("app-topbar", home && "max-lg:!hidden")}>
           <div className="lg:hidden">
             <Logo to="/app" />
           </div>
           <p className="hidden text-xs text-muted-foreground lg:block">{t("navTagline")}</p>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center">
             <Button
               variant="ghost"
               size="icon"
@@ -114,9 +125,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label={hidden ? t("navShowAmounts") : t("navHideAmounts")}
               title={hidden ? t("navShowAmounts") : t("navHideAmounts")}
             >
-              {hidden ? <EyeOff size={19} /> : <Eye size={19} />}
+              {hidden ? <EyeOff /> : <Eye />}
             </Button>
-            <span className="user-avatar" aria-label={t("navProfile")}>
+            <ThemeToggle />
+            <Button variant="ghost" size="icon" asChild className="lg:hidden">
+              <Link to="/app/settings" aria-label={t("navSettings")} title={t("navSettings")}>
+                <Settings aria-hidden="true" />
+              </Link>
+            </Button>
+            <span className="user-avatar ml-3 hidden lg:flex" aria-hidden="true">
               {initial}
             </span>
           </div>

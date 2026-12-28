@@ -6,6 +6,7 @@ import {
   Download,
   EyeOff,
   Languages,
+  SunMoon,
   Sparkles,
   ShieldCheck,
   UserRound,
@@ -20,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { ErrorState, LoadingState } from "@/components/query-state";
 import { useAuth, signOut, sendPasswordReset } from "@/lib/auth";
 import { useProfile, saveProfile, isPro } from "@/lib/profile";
+import { ThemeChoice } from "@/components/theme-toggle";
 import { UpgradeCard } from "@/components/upgrade-card";
 import { useLanguage } from "@/lib/i18n";
 import { useInstallPrompt } from "@/lib/pwa";
@@ -76,10 +78,10 @@ function Settings() {
       <div className="settings-grid">
         <section className="card-surface p-5 sm:p-7">
           <div className="flex items-center gap-3">
-            <span className="icon-tile bg-primary/10 text-primary">
+            <span className="icon-tile bg-tint text-brand">
               <UserRound size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">{t("setProfile")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t("setProfile")}</h2>
           </div>
           <form className="mt-6 space-y-5" onSubmit={save}>
             <div className="space-y-2">
@@ -107,10 +109,10 @@ function Settings() {
         </section>
         <section className="card-surface p-5 sm:p-7">
           <div className="flex items-center gap-3">
-            <span className="icon-tile bg-primary/10 text-primary">
+            <span className="icon-tile bg-tint text-brand">
               <EyeOff size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">{t("setPrivacy")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t("setPrivacy")}</h2>
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
             <Label htmlFor="privacy-mode">{t("setHideAmounts")}</Label>
@@ -123,16 +125,25 @@ function Settings() {
             {t("setPrivacyNote")}
           </p>
         </section>
+        <section className="card-surface p-5 sm:p-7" data-testid="theme-section">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="icon-tile bg-tint text-brand">
+              <SunMoon size={20} />
+            </span>
+            <h2 className="text-lg font-bold tracking-tight">{t("themeTitle")}</h2>
+          </div>
+          <ThemeChoice />
+        </section>
         <section className="card-surface p-5 sm:p-7" data-testid="plan-section">
           <div className="flex items-center gap-3">
-            <span className="icon-tile bg-primary/10 text-primary">
+            <span className="icon-tile bg-tint text-brand">
               <Sparkles size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">{t("settingsPlanTitle")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t("settingsPlanTitle")}</h2>
           </div>
           <p
             data-testid="plan-badge"
-            className="mt-5 inline-flex rounded-full border-2 border-black bg-white px-3 py-1 text-xs font-extrabold"
+            className="mt-5 inline-flex rounded-full border border-border bg-card px-3 py-1 text-xs font-bold"
           >
             {isPro(profile.data) ? t("proBadgePro") : t("proBadgeFree")}
           </p>
@@ -147,10 +158,10 @@ function Settings() {
         </section>
         <section className="card-surface p-5 sm:p-7">
           <div className="flex items-center gap-3">
-            <span className="icon-tile bg-primary/10 text-primary">
+            <span className="icon-tile bg-tint text-brand">
               <Languages size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">{t("setLanguage")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t("setLanguage")}</h2>
           </div>
           <div className="mt-5 grid grid-cols-2 gap-3" role="group" aria-label={t("setLanguage")}>
             {(["id", "en"] as const).map((code) => (
@@ -170,10 +181,10 @@ function Settings() {
         {!install.installed && (install.canInstall || install.ios) && (
           <section className="card-surface p-5 sm:p-7" data-testid="install-section">
             <div className="flex items-center gap-3">
-              <span className="icon-tile bg-primary/10 text-primary">
+              <span className="icon-tile bg-tint text-brand">
                 <Download size={20} />
               </span>
-              <h2 className="text-lg font-extrabold tracking-tight">{t("installTitle")}</h2>
+              <h2 className="text-lg font-bold tracking-tight">{t("installTitle")}</h2>
             </div>
             <p className="mt-4 text-sm text-muted-foreground">{t("installDesc")}</p>
             {install.canInstall ? (
@@ -187,15 +198,15 @@ function Settings() {
         )}
         <section className="card-surface p-5 sm:p-7">
           <div className="flex items-center gap-3">
-            <span className="icon-tile bg-primary/10 text-primary">
+            <span className="icon-tile bg-tint text-brand">
               <ShieldCheck size={20} />
             </span>
-            <h2 className="text-lg font-extrabold tracking-tight">{t("setAccountAccess")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t("setAccountAccess")}</h2>
           </div>
           <dl className="mt-6 space-y-4 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted-foreground">{t("setMembership")}</dt>
-              <dd className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+              <dd className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-brand">
                 {profile.data.access_status}
               </dd>
             </div>
@@ -220,7 +231,7 @@ function Settings() {
         </section>
         <section className="card-surface p-5 sm:p-7">
           <p className="eyebrow">{t("setGoodToKnow")}</p>
-          <h2 className="mt-2 text-lg font-extrabold tracking-tight">{t("setTrackerTitle")}</h2>
+          <h2 className="mt-2 text-lg font-bold tracking-tight">{t("setTrackerTitle")}</h2>
           <ul className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground">
             <li>{t("setTip1")}</li>
             <li>{t("setTip2")}</li>

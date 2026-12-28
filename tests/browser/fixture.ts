@@ -20,6 +20,7 @@ export type FixtureOptions = {
   plan?: "free" | "pro";
   /** UI language stored in the browser; the suite runs in English unless a test says otherwise. */
   lang?: "id" | "en";
+  theme?: "light" | "dark";
 };
 export async function fixture(browser: Browser, options: FixtureOptions = {}) {
   const db = new PGlite();
@@ -150,6 +151,11 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
   await context.addInitScript((lang) => {
     if (location.origin === "http://127.0.0.1:4173") localStorage.setItem("maylis_lang", lang);
   }, options.lang ?? "en");
+  if (options.theme)
+    await context.addInitScript((theme) => {
+      if (location.origin === "http://127.0.0.1:4173" && !localStorage.getItem("maylis_theme"))
+        localStorage.setItem("maylis_theme", theme);
+    }, options.theme);
   if (!options.anonymous)
     await context.addInitScript((s) => {
       if (location.origin === "http://127.0.0.1:4173")
@@ -246,6 +252,15 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
           ],
           account_balance_as_of: ["p_account_id", "p_date"],
           fee_leak_report: ["p_from", "p_through", "p_account_id"],
+          pocket_summary: [],
+          set_pockets: [
+            "p_emergency",
+            "p_savings",
+            "p_expected_emergency",
+            "p_expected_savings",
+            "p_request_id",
+          ],
+          save_money_profile: ["p_payload"],
         };
         if (!(fn in allowed) || Object.keys(body ?? {}).some((k) => !allowed[fn]!.includes(k)))
           throw new Error("Unexpected RPC");
@@ -346,6 +361,10 @@ const RPC_CASTS: Record<string, string> = {
   p_statement_balance: "::numeric",
   p_expected_computed: "::numeric",
   p_note: "::text",
+  p_emergency: "::numeric",
+  p_savings: "::numeric",
+  p_expected_emergency: "::numeric",
+  p_expected_savings: "::numeric",
 };
 
 export async function screenshot(page: Page, name: string) {
@@ -356,7 +375,10 @@ export async function screenshot(page: Page, name: string) {
   });
 }
 
-/** /app opens on the Quick Hub; this opens the full dashboard from it. */
+/** Opens the full report from the home screen. */
 export async function openDashboard(page: Page) {
   await page.getByTestId("hub-open-dashboard").click();
+  // The URL changes before the page does, and both pages share some buttons.
+  await page.locator('main a[href="/app"]').waitFor();
+  await page.getByTestId("home-hero").waitFor({ state: "detached" });
 }

@@ -19,6 +19,10 @@ aturan yang wajib dipertahankan saat mengubah project.
 ## Ringkasan fitur
 
 - Dashboard kekayaan aktual dan perubahan per periode.
+- Empat pos virtual lintas bank: dana darurat, tabungan, pengeluaran bulanan aman, dan pengeluaran harian aman.
+- Tanggal gajian kustom untuk jatah harian (Pro).
+- Simulasi beli barang dan pilihan sumber pos saat mencatat pengeluaran.
+- Tema putih (default) dan hitam dengan aksen biru langit.
 - Akun bank, e-wallet, tunai, dan lainnya.
 - Pemasukan, pengeluaran, bunga, biaya bank/admin, dan transfer internal.
 - Koreksi saldo bertanggal yang tidak dapat diedit atau dihapus.
@@ -123,12 +127,14 @@ docs/
 | `/` | Landing/public entry |
 | `/login`, `/register` | Sign-in dan registrasi |
 | `/forgot-password`, `/reset-password` | Pemulihan password |
-| `/app` | Dashboard overview |
+| `/app` | Beranda: total uang, aksi cepat, pos, transaksi terakhir |
+| `/app/report` | Laporan lengkap: grafik, biaya bank, pencocokan saldo |
 | `/app/accounts` | Daftar dan pengelolaan akun |
 | `/app/accounts/:accountId` | Detail akun dan koreksi |
 | `/app/transactions` | Ledger, pencarian, filter, dan pagination |
 | `/app/onboarding` | Onboarding member aktif |
 | `/app/settings` | Profil, bahasa/privasi, dan password |
+| `/app/money-plan` | Pos virtual, simulasi beli barang, siklus gajian (Pro) |
 | `/app/budget` | Halaman scope yang belum diimplementasikan |
 
 Protected route `/app` memerlukan:
@@ -197,6 +203,7 @@ RPC utama:
 - `manage_fee_schedule` untuk buat/ubah/nonaktifkan jadwal admin bulanan.
 - `post_due_fees` untuk posting admin bulanan yang belum tercatat (idempoten per periode).
 - `skip_fee_posting` untuk membatalkan posting bulan ini ("Bulan ini gratis").
+- `set_pockets` dan `save_money_profile` untuk pos virtual dan pengaturannya (tidak memindahkan uang).
 
 Setiap mutation member harus:
 
@@ -278,6 +285,11 @@ Urutan migrasi yang dikenali project:
 7. `20260918010000_reconciled_reads.sql`
 8. `20261101000000_activate_on_email_confirmation.sql`
 9. `20261211000000_bank_fees.sql`
+10. `20261212000000_reconciliation.sql`
+11. `20261213000000_lifetime_pro.sql`
+12. `20261228000000_money_allocation.sql`
+13. `20261229000000_virtual_pockets.sql`
+14. `20261229003000_payday_month_end.sql`
 
 Jangan mengedit lima migration asli. Jangan replay migration lama pada database
 yang sudah berisi data. Untuk database existing, jalankan
@@ -324,20 +336,18 @@ Harness membuat mock Auth schema dan roles sendiri.
 
 ## Cakupan verifikasi
 
-Catatan verifikasi lokal terakhir (2026-12-12, setelah migration bank fees):
+Catatan verifikasi lokal terakhir (2026-12-28, setelah pos virtual dan redesign):
 
 | Cek | Status lokal |
 | --- | --- |
 | TypeScript (`npm run typecheck`) | PASS |
-| ESLint (`npm run lint`) | PASS, beberapa React Fast Refresh warnings pre-existing |
-| Unit/state/HTTP tests | PASS |
-| SQL regression PGlite (`npm run test:db`) | PASS — 71/71 (PGlite) |
-| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 8/8 (PGlite) |
-| Unit & payments tests (`npm test`) | PASS — 32/32 |
-| Vercel production build (`npm run build`) | PASS (`.vercel/output/`, Node 22.x) |
+| ESLint (`npm run lint`) | PASS — 0 error, 16 warning React Fast Refresh lama |
+| Unit, state, dan payments (`npm test`) | PASS — 58/58 |
+| SQL regression PGlite (`npm run test:db`) | PASS — 94/94 (PGlite) |
+| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 10/10 (PGlite) |
+| Vercel production build (`npm run build`) | PASS (`.vercel/output/`) |
 | Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
-| Browser journeys | PASS |
-| Dependency audit | PASS |
+| Browser journeys (Playwright, fixture lokal) | PASS — 42/42 |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |
 | Hosted Supabase Auth/PostgREST | BELUM DILAKSANAKAN |
 

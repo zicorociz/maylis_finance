@@ -79,6 +79,8 @@ export const ledgerSchema = z.object({
   feeKind: z.string().nullable().optional(),
   feeAccountId: z.string().uuid().nullable().optional(),
   scheduleId: z.string().uuid().nullable().optional(),
+  /** Which pocket paid; only present on transactions. */
+  pocket: z.enum(["bulanan", "tabungan", "darurat"]).optional(),
 });
 export const cursorSchema = z.object({
   date,
@@ -306,3 +308,73 @@ export function mapFeeLeak(data: unknown) {
   };
 }
 export type FeeLeakReport = ReturnType<typeof mapFeeLeak>;
+
+const nonNegativeMoney = moneyValue.refine((n) => n >= 0, "Invalid money response");
+export const pocketSummarySchema = z
+  .object({
+    as_of: date,
+    period_start: date,
+    period_end: date,
+    days_left: z.number().int().min(1).max(31),
+    configured: z.boolean(),
+    account_count: z.number().int().min(0),
+    total_money: nonNegativeMoney,
+    emergency: nonNegativeMoney,
+    savings: nonNegativeMoney,
+    spent_today: nonNegativeMoney,
+    spent_period: nonNegativeMoney,
+    first_entry_date: date.nullable(),
+    months: z
+      .array(
+        z
+          .object({
+            month: date,
+            outflow: nonNegativeMoney,
+            expense_entries: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .length(3),
+    profile: z
+      .object({
+        dependents_profile: z.enum(["single", "supporting", "family", "irregular"]).nullable(),
+        manual_monthly_expense: nonNegativeMoney.nullable(),
+        custom_multiplier: z
+          .union([z.literal(3), z.literal(6), z.literal(9), z.literal(12)])
+          .nullable(),
+        manual_ef_target: nonNegativeMoney.nullable(),
+        payday: z.number().int().min(1).max(31).nullable(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export function mapPocketSummary(data: unknown) {
+  const r = pocketSummarySchema.parse(data);
+  // An impossible period would silently give a wrong daily figure, so it is an error.
+  const days = Math.round((Date.parse(r.period_end) - Date.parse(r.as_of)) / 86_400_000) + 1;
+  if (r.period_start > r.as_of || days !== r.days_left)
+    throw new Error("Inconsistent pocket response");
+  return {
+    asOf: r.as_of,
+    periodStart: r.period_start,
+    periodEnd: r.period_end,
+    daysLeft: r.days_left,
+    configured: r.configured,
+    accountCount: r.account_count,
+    totalMoney: r.total_money,
+    emergency: r.emergency,
+    savings: r.savings,
+    spentToday: r.spent_today,
+    spentPeriod: r.spent_period,
+    firstEntryDate: r.first_entry_date,
+    months: r.months.map((m) => ({
+      month: m.month,
+      outflow: m.outflow,
+      expenseEntries: m.expense_entries,
+    })),
+    profile: r.profile,
+  };
+}
+export type PocketSummary = ReturnType<typeof mapPocketSummary>;
+export type MoneyProfile = NonNullable<PocketSummary["profile"]>;

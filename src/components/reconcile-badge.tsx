@@ -37,10 +37,12 @@ export function ReconcileBadge({
       data-state={badge.drifted ? "drifted" : badge.state}
       title={t("reconManualNote")}
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-bold leading-tight",
-        badge.state === "never" && "border-dashed border-black bg-white text-[#111111]",
-        badge.state !== "never" && !attention && "border-black bg-[#2B70FA] text-white",
-        attention && badge.state !== "never" && "border-black bg-[#FFC83D] text-[#111111]",
+        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold leading-tight",
+        badge.state === "never" && "border-dashed border-input bg-card text-foreground",
+        badge.state !== "never" && !attention && "border-transparent bg-tint text-brand",
+        attention &&
+          badge.state !== "never" &&
+          "border-transparent bg-warning text-warning-foreground",
         className,
       )}
     >
