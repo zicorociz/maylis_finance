@@ -7,6 +7,7 @@ import {
   derivePockets,
   simulatePurchase,
   spendingPeriod,
+  withoutExpense,
   type PocketInput,
 } from "../src/lib/pockets.ts";
 import { mapPocketSummary } from "../src/lib/contracts.ts";
@@ -219,4 +220,15 @@ test("the server response is strict: malformed or impossible figures are errors,
     { extra: 1 },
   ])
     assert.throws(() => mapPocketSummary(response(bad)), JSON.stringify(bad));
+});
+
+test("undoing a recorded expense restores the figures before it", () => {
+  for (const source of ["bulanan", "tabungan", "darurat"] as const) {
+    const after = simulatePurchase(example(), { amount: 799_999.9, fee: 0.1, source }).after!;
+    const restored = withoutExpense(
+      { ...after, totalMoney: after.total, daysLeft: 4 },
+      { amount: 799_999.9, fee: 0.1, source },
+    );
+    assert.deepEqual(derivePockets(restored), derivePockets(example()), source);
+  }
 });

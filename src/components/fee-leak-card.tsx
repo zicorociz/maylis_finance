@@ -41,7 +41,7 @@ export function FeeLeakCard() {
       data-testid="fee-leak-card"
     >
       <p className="eyebrow">{t("leakEyebrow")}</p>
-      <h2 id="fee-leak-title" className="mt-1 text-lg font-extrabold tracking-tight">
+      <h2 id="fee-leak-title" className="mt-1 text-lg font-bold tracking-tight">
         {t("leakTitle")}
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">
@@ -49,8 +49,8 @@ export function FeeLeakCard() {
       </p>
 
       {report.isError ? (
-        <div role="alert" className="mt-4 rounded-2xl border-2 border-black bg-white p-4">
-          <p className="text-sm font-extrabold">{t("leakError")}</p>
+        <div role="alert" className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <p className="text-sm font-bold">{t("leakError")}</p>
           <p className="mt-1 text-xs text-muted-foreground">{t("leakErrorBody")}</p>
           <Button variant="outline" className="mt-3 h-11" onClick={() => void report.refetch()}>
             {t("tryAgain")}
@@ -65,7 +65,7 @@ export function FeeLeakCard() {
         <>
           <p
             data-testid="fee-leak-total"
-            className="mt-3 break-words text-3xl font-extrabold tracking-tight sm:text-4xl"
+            className="mt-3 break-words text-3xl font-bold tracking-tight sm:text-4xl"
           >
             <Money value={data.total} />
           </p>
@@ -76,7 +76,7 @@ export function FeeLeakCard() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span
                   data-testid="fee-leak-projection"
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-xl border-2 border-black bg-[#8B46CE] px-3 py-1.5 text-sm font-bold text-white shadow-[3px_3px_0px_0px_#000000]"
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-border bg-primary px-3 py-1.5 text-sm font-bold text-white shadow-soft"
                 >
                   <TrendingUp className="size-4 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 break-words">
@@ -89,8 +89,8 @@ export function FeeLeakCard() {
               </p>
 
               {data.byBank.length === 0 ? (
-                <div className="mt-5 rounded-2xl border-2 border-dashed border-black p-4">
-                  <p className="flex items-center gap-2 text-sm font-extrabold">
+                <div className="mt-5 rounded-2xl border border-dashed border-input p-4">
+                  <p className="flex items-center gap-2 text-sm font-bold">
                     <ReceiptText className="size-4" aria-hidden="true" />
                     {t("leakEmptyTitle")}
                   </p>
@@ -98,7 +98,7 @@ export function FeeLeakCard() {
                 </div>
               ) : (
                 <div className="mt-5">
-                  <p className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                     {t("leakTopBanks")}
                   </p>
                   {hidden && (
@@ -177,10 +177,10 @@ export function FeeLeakCard() {
                   )}
                   {data.byKind.length > 0 && (
                     <div>
-                      <p className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+                      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                         {t("leakByChannel")}
                       </p>
-                      <ul className="mt-2 divide-y-2 divide-black rounded-2xl border-2 border-black bg-white">
+                      <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
                         {data.byKind.map((k) => (
                           <li
                             key={k.kind}
@@ -240,17 +240,17 @@ function BankRow({
   return (
     <li data-testid="fee-leak-bank">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 break-words text-sm font-extrabold">{bank.bank}</span>
+        <span className="min-w-0 break-words text-sm font-bold">{bank.bank}</span>
         <Money value={bank.total} className="shrink-0 text-sm font-bold" />
       </div>
       {!hidden && (
         <div
-          className="mt-1.5 h-3 overflow-hidden rounded-full border-2 border-black bg-white"
+          className="mt-1.5 h-3 overflow-hidden rounded-full border border-border bg-card"
           role="img"
           aria-label={`${bank.bank}: ${percentText(bank.shareBp, lang)}%`}
         >
           <div
-            className="h-full bg-[#2B70FA]"
+            className="h-full bg-primary"
             style={{ width: `${Math.max(2, Math.min(100, bank.shareBp / 100))}%` }}
           />
         </div>
@@ -260,7 +260,7 @@ function BankRow({
         {channels.map(([kind, amount]) => (
           <li
             key={kind}
-            className="max-w-full rounded-full border-2 border-black bg-white px-2 py-0.5 text-[11px] font-bold"
+            className="max-w-full rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold"
           >
             {channelLabel(kind)} · <Money value={amount} />
           </li>

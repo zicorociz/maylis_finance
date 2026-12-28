@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maylis Finance — Offline</title>
+<script>try{if(localStorage.getItem("maylis_theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}</script>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F7F3EB;font-family:system-ui,sans-serif;color:#111;padding:16px}
-main{max-width:360px;border:2px solid #111;border-radius:16px;background:#fff;padding:24px;box-shadow:6px 6px 0 #111}
-h1{margin:0 0 8px;font-size:22px} p{margin:0 0 16px;line-height:1.5;font-size:14px}
-button{min-height:44px;width:100%;border:2px solid #111;border-radius:12px;background:#2B70FA;color:#fff;font-weight:700;font-size:16px}
+:root{color-scheme:light;--bg:#f8fafc;--card:#fff;--line:#e2e8f0;--text:#0f172a;--muted:#5b6b81}
+.dark{color-scheme:dark;--bg:#09090b;--card:#141418;--line:rgba(255,255,255,.08);--text:#f8fafc;--muted:#94a3b8}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);font-family:system-ui,sans-serif;color:var(--text);padding:16px}
+main{max-width:360px;border:1px solid var(--line);border-radius:24px;background:var(--card);padding:24px}
+h1{margin:0 0 8px;font-size:22px} p{margin:0 0 16px;line-height:1.5;font-size:14px;color:var(--muted)}
+button{min-height:48px;width:100%;border:0;border-radius:14px;background:#0369a1;color:#fff;font-weight:600;font-size:16px}
 </style>
 </head>
 <body>

@@ -41,11 +41,11 @@ export function UpgradeCard({ reason, compact = false, className }: Props) {
     <div
       data-testid="upgrade-card"
       className={cn(
-        "min-w-0 rounded-2xl border-2 border-black bg-[#FFC83D] p-4 shadow-[4px_4px_0px_0px_#000000]",
+        "min-w-0 rounded-2xl border border-border bg-tint p-4 text-foreground",
         className,
       )}
     >
-      <p className="flex items-center gap-2 text-sm font-extrabold">
+      <p className="flex items-center gap-2 text-sm font-bold">
         <Sparkles className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{t("proTitle")}</span>
       </p>
@@ -67,7 +67,7 @@ export function UpgradeCard({ reason, compact = false, className }: Props) {
       )}
       <Button
         type="button"
-        className="mt-3 h-11 w-full bg-black text-white hover:bg-black/90"
+        className="mt-3 h-11 w-full"
         onClick={() => void start()}
         disabled={busy}
         aria-busy={busy}

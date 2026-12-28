@@ -144,9 +144,9 @@ function AccountDetail() {
         ))}
       </div>
       <section className="card-surface mb-8 p-5" data-testid="reconcile-history">
-        <h2 className="text-lg font-extrabold tracking-tight">{t("reconHistoryTitle")}</h2>
+        <h2 className="text-lg font-bold tracking-tight">{t("reconHistoryTitle")}</h2>
         {history.isError ? (
-          <p role="alert" className="mt-3 text-sm text-destructive">
+          <p role="alert" className="mt-3 text-sm text-danger">
             {t("reconHistoryError")}
           </p>
         ) : history.isPending ? (
@@ -154,7 +154,7 @@ function AccountDetail() {
         ) : history.data.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">{t("reconHistoryEmpty")}</p>
         ) : (
-          <ul className="mt-3 divide-y-2 divide-black rounded-2xl border-2 border-black bg-white">
+          <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
             {history.data.map((r) => (
               <li
                 key={r.id}
@@ -174,7 +174,7 @@ function AccountDetail() {
           </ul>
         )}
       </section>
-      <h2 className="mb-4 text-lg font-extrabold tracking-tight">{t("acctDetailActivity")}</h2>
+      <h2 className="mb-4 text-lg font-bold tracking-tight">{t("acctDetailActivity")}</h2>
       {ledger.isError ? (
         <ErrorState title={t("acctDetailHistoryError")} retry={() => void ledger.refetch()} />
       ) : ledger.isPending ? (

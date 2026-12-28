@@ -93,6 +93,21 @@ export function simulatePurchase(
   return { status: after.shortage > 0 ? "over_budget" : "ok", before, after };
 }
 
+/** The figures as if an already recorded expense had not happened, for previewing an edit. */
+export function withoutExpense(
+  input: PocketInput,
+  expense: { amount: number; fee: number; source: PocketSource },
+): PocketInput {
+  const cost = toMinor(expense.amount) + toMinor(expense.fee);
+  const give = (value: number, to: boolean) => (toMinor(value) + (to ? cost : 0)) / 100;
+  return {
+    totalMoney: give(input.totalMoney, true),
+    savings: give(input.savings, expense.source === "tabungan"),
+    emergency: give(input.emergency, expense.source === "darurat"),
+    daysLeft: input.daysLeft,
+  };
+}
+
 /** Accounts that could really pay: a pocket spans banks, but one account pays the bill. */
 export function accountsCovering<T extends { balance: number; is_active: boolean }>(
   accounts: readonly T[],

@@ -180,7 +180,7 @@ function AccountsPage() {
 
           {archived.length > 0 ? (
             <div>
-              <h2 className="mb-3 text-sm font-extrabold text-muted-foreground tracking-tight">
+              <h2 className="mb-3 text-sm font-bold text-muted-foreground tracking-tight">
                 {t("acctsArchived")}
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -290,7 +290,7 @@ function AccountCard({
                 </>
               )}
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onClick={onDelete}>
+            <DropdownMenuItem className="text-danger" onClick={onDelete}>
               <Trash2 className="size-4" /> {t("acctsDelete")}
             </DropdownMenuItem>
           </DropdownMenuContent>

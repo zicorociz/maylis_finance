@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
 import { LanguageProvider, useLanguage } from "../lib/i18n";
 import { Toaster } from "../components/ui/sonner";
+import { THEME_SCRIPT } from "../lib/theme";
 import { supabase } from "@/integrations/supabase/client";
 import { registerServiceWorker } from "../lib/pwa";
 
@@ -37,15 +38,15 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-7xl font-extrabold text-foreground tracking-tight">404</h1>
-        <h2 className="mt-4 text-xl font-extrabold text-foreground tracking-tight">
+        <h1 className="text-7xl font-bold text-foreground tracking-tight">404</h1>
+        <h2 className="mt-4 text-xl font-bold text-foreground tracking-tight">
           {t("pageNotFound")}
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">{t("pageNotFoundDesc")}</p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-xl border-2 border-black bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000000]"
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-card transition-all "
           >
             {t("goHome")}
           </Link>
@@ -68,9 +69,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-extrabold tracking-tight text-foreground">
-          {t("pageDidntLoad")}
-        </h1>
+        <h1 className="text-xl font-bold tracking-tight text-foreground">{t("pageDidntLoad")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{t("somethingWentWrong")}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -78,13 +77,13 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-xl border-2 border-black bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-[4px_4px_0px_0px_#000000] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_0px_#000000]"
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-card transition-all "
           >
             {t("tryAgain")}
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center px-2 py-3 text-sm font-bold text-[#111111] hover:underline"
+            className="inline-flex items-center justify-center px-2 py-3 text-sm font-bold text-foreground hover:underline"
           >
             {t("goHome")}
           </a>
@@ -108,7 +107,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Know where all your money is." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#2B70FA" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Maylis" },
@@ -134,6 +132,7 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="id" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body suppressHydrationWarning>
         {children}

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Settings2 } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Settings2 } from "lucide-react";
 import { AccountDialog } from "@/components/account-dialog";
 import { MoneyProfileSheet } from "@/components/money-profile-sheet";
 import { PocketBreakdown } from "@/components/pocket-breakdown";
+import { PaydayCard } from "@/components/payday-card";
 import { PocketSetupDialog } from "@/components/pocket-setup-dialog";
+import { PurchaseSimulator } from "@/components/purchase-simulator";
 import { EmptyStateCard, ErrorState, LoadingState } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -35,13 +37,6 @@ function MoneyPlanPage() {
   const [accountOpen, setAccountOpen] = useState(false);
   return (
     <div className="mx-auto w-full max-w-xl">
-      <Link
-        to="/app"
-        className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold underline underline-offset-2"
-      >
-        <ArrowLeft size={16} aria-hidden="true" />
-        {t("backToHub")}
-      </Link>
       <p className="eyebrow">{t("planEyebrow")}</p>
       <h1 className="page-title mb-5 mt-2">{t("planTitle")}</h1>
       {summary.isError ? (
@@ -73,7 +68,7 @@ function Plan({ summary, pro }: { summary: PocketSummary; pro: boolean }) {
           <PocketBreakdown summary={summary} pockets={derivePockets(summary)} />
         ) : (
           <>
-            <h2 className="text-lg font-extrabold tracking-tight">{t("pocketNotSet")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{t("pocketNotSet")}</h2>
             <p className="mt-2 text-sm">{t("pocketNotSetBody")}</p>
           </>
         )}
@@ -82,6 +77,8 @@ function Plan({ summary, pro }: { summary: PocketSummary; pro: boolean }) {
         </Button>
         <p className="mt-3 text-xs text-muted-foreground">{t("planVirtualNote")}</p>
       </section>
+      {summary.configured && <PurchaseSimulator summary={summary} />}
+      <PaydayCard summary={summary} pro={pro} />
       <EmergencyProgress summary={summary} />
       <Button variant="outline" className="h-12 w-full" onClick={() => setSettingsOpen(true)}>
         <Settings2 size={16} aria-hidden="true" />
@@ -113,23 +110,26 @@ function EmergencyProgress({ summary }: { summary: PocketSummary }) {
   const percent = ratioBp === null ? null : Math.floor(ratioBp / 100);
   return (
     <section className="card-surface p-5" aria-labelledby="ef-title" data-testid="ef-progress">
-      <h2 id="ef-title" className="text-lg font-extrabold tracking-tight">
+      <h2 id="ef-title" className="text-lg font-bold tracking-tight">
         {t("efTitle")}
       </h2>
       {target === null || percent === null ? (
         <p className="mt-2 text-sm">{t("efUnknown", { min: MIN_EXPENSE_ENTRIES })}</p>
       ) : (
         <>
-          <p className="mt-2 text-xl font-extrabold tabular-nums">{percent}%</p>
+          <p className="mt-2 text-xl font-bold tabular-nums">{percent}%</p>
           <div
             role="progressbar"
             aria-label={t("efTitle")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.min(percent, 100)}
-            className="mt-1 h-4 overflow-hidden rounded-full border-2 border-black bg-white"
+            className="mt-1 h-2.5 overflow-hidden rounded-full bg-muted"
           >
-            <div className="h-full bg-[#8B46CE]" style={{ width: `${Math.min(percent, 100)}%` }} />
+            <div
+              className="h-full rounded-full bg-chart-2"
+              style={{ width: `${Math.min(percent, 100)}%` }}
+            />
           </div>
           <p className="mt-2 text-xs">
             {t("efOf", { current: mask(current), target: mask(target) })}

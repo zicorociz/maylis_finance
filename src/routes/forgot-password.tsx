@@ -59,14 +59,14 @@ function ForgotPasswordPage() {
       title={t("forgotTitle")}
       description={t("forgotDesc")}
       footer={
-        <Link to="/login" className="font-bold text-[#111111] hover:underline">
+        <Link to="/login" className="font-bold text-foreground hover:underline">
           {t("backToLogin")}
         </Link>
       }
     >
       <form onSubmit={onSubmit} className="space-y-5">
         {formError && (
-          <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+          <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
             {formError}
           </p>
         )}

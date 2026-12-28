@@ -70,7 +70,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
       </div>
       <p
         id={hintId}
-        className={cn("mt-1.5 text-xs", error ? "text-destructive" : "text-muted-foreground")}
+        className={cn("mt-1.5 text-xs", error ? "text-danger" : "text-muted-foreground")}
       >
         {error ? t("currencyError") : t("currencyHint")}
       </p>

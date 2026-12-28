@@ -20,6 +20,7 @@ export type FixtureOptions = {
   plan?: "free" | "pro";
   /** UI language stored in the browser; the suite runs in English unless a test says otherwise. */
   lang?: "id" | "en";
+  theme?: "light" | "dark";
 };
 export async function fixture(browser: Browser, options: FixtureOptions = {}) {
   const db = new PGlite();
@@ -150,6 +151,11 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
   await context.addInitScript((lang) => {
     if (location.origin === "http://127.0.0.1:4173") localStorage.setItem("maylis_lang", lang);
   }, options.lang ?? "en");
+  if (options.theme)
+    await context.addInitScript((theme) => {
+      if (location.origin === "http://127.0.0.1:4173" && !localStorage.getItem("maylis_theme"))
+        localStorage.setItem("maylis_theme", theme);
+    }, options.theme);
   if (!options.anonymous)
     await context.addInitScript((s) => {
       if (location.origin === "http://127.0.0.1:4173")
@@ -369,7 +375,10 @@ export async function screenshot(page: Page, name: string) {
   });
 }
 
-/** /app opens on the Quick Hub; this opens the full dashboard from it. */
+/** Opens the full report from the home screen. */
 export async function openDashboard(page: Page) {
   await page.getByTestId("hub-open-dashboard").click();
+  // The URL changes before the page does, and both pages share some buttons.
+  await page.locator('main a[href="/app"]').waitFor();
+  await page.getByTestId("home-hero").waitFor({ state: "detached" });
 }

@@ -19,6 +19,8 @@ import { Clock3, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { postDueFees, skipFeePosting } from "@/lib/finance";
 import { refreshMoneyQueries } from "@/lib/cache";
+import { useLanguage } from "@/lib/i18n";
+import { formatIDR } from "@/lib/money";
 export const Route = createFileRoute("/app")({
   ssr: false,
   beforeLoad: async () => {
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/app")({
   component: AppLayout,
 });
 function AppLayout() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const auth = useAuth();
   const queryClient = useQueryClient();
@@ -61,14 +64,14 @@ function AppLayout() {
         void refreshMoneyQueries(queryClient);
         result.posted.forEach((item) => {
           toast.success(`${item.label} — ${item.accountName}`, {
-            description: `Rp${item.amount} tercatat bulan ini`,
+            description: t("feeToastPosted", { amount: formatIDR(item.amount) }),
           });
         });
         result.needs_attention.forEach((item) => {
-          toast.warning(`Saldo kurang: ${item.label} — ${item.accountName}`, {
-            description: `Rp${item.amount} belum bisa dipotong`,
+          toast.warning(t("feeToastShort", { name: `${item.label} — ${item.accountName}` }), {
+            description: t("feeToastShortBody", { amount: formatIDR(item.amount) }),
             action: {
-              label: "Bulan ini gratis",
+              label: t("feeToastFree"),
               onClick: () => {
                 void skipFeePosting(item.scheduleId, item.period).then(() =>
                   refreshMoneyQueries(queryClient),
@@ -81,20 +84,22 @@ function AppLayout() {
       .catch(() => {
         // Fee posting errors are non-critical; silently skip
       });
+    // Runs once per session; a language change must not start it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, data?.onboarding_completed, auth.user, queryClient]);
   async function logout() {
     try {
       await signOut();
       await navigate({ to: "/login", replace: true });
     } catch {
-      toast.error("Sign-out could not be confirmed. Please try again.");
+      toast.error(t("navSignOutFail"));
     }
   }
   if (auth.error)
     return (
       <div className="gate-page">
         <ErrorState
-          title="Session unavailable"
+          title={t("gateSession")}
           message={auth.error}
           retry={() => window.location.reload()}
         />
@@ -110,12 +115,12 @@ function AppLayout() {
     return (
       <div className="gate-page">
         <ErrorState
-          title="Your profile could not load"
-          message="We could not check your access. Retry the connection to continue."
+          title={t("gateProfile")}
+          message={t("gateProfileBody")}
           retry={() => void profile.refetch()}
         />
         <Button variant="ghost" onClick={() => void logout()}>
-          Sign out
+          {t("navSignOut")}
         </Button>
       </div>
     );
@@ -125,52 +130,44 @@ function AppLayout() {
       <div className="gate-page">
         <Logo />
         <section className="card-surface mt-8 space-y-5 p-7 sm:p-10">
-          <span className="icon-tile bg-primary/10 text-primary">
+          <span className="icon-tile bg-tint text-brand">
             <Clock3 />
           </span>
-          <p className="eyebrow">YOUR MAYLIS ACCOUNT</p>
-          <h1 className="text-3xl font-extrabold tracking-tight">
+          <p className="eyebrow">{t("gateEyebrow")}</p>
+          <h1 className="text-3xl font-bold tracking-tight">
             {!data
-              ? "Let’s recover your profile"
+              ? t("gateMissing")
               : data.access_status === "pending"
-                ? "Your access is pending"
-                : "Your access is paused"}
+                ? t("gatePending")
+                : t("gatePaused")}
           </h1>
-          <p className="text-muted-foreground">
-            {!data
-              ? "Your sign-in works, but your finance profile is unavailable. Contact the seller using your purchase receipt."
-              : "Account registration does not activate membership. The Maylis team must verify your purchase and activate access."}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Already purchased? Reply to your purchase receipt or contact the seller on the platform
-            where you purchased. Include your account reference below. No automatic purchase
-            verification is connected.
-          </p>
+          <p className="text-muted-foreground">{!data ? t("gateMissingBody") : t("gateBody")}</p>
+          <p className="text-sm text-muted-foreground">{t("gateHelp")}</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void profile.refetch()} disabled={profile.isFetching}>
               <RefreshCw size={16} />
-              Refresh access
+              {t("gateRefresh")}
             </Button>
             <Button
               variant="outline"
               onClick={() => {
                 void navigator.clipboard.writeText(auth.user?.id ?? "").then(
-                  () => toast.success("Account reference copied"),
-                  () => toast.error("Could not copy. Your account reference is " + auth.user?.id),
+                  () => toast.success(t("gateCopied")),
+                  () => toast.error(t("gateCopyFail", { id: auth.user?.id ?? "" })),
                 );
               }}
             >
               <Copy size={16} />
-              Copy reference
+              {t("gateCopy")}
             </Button>
           </div>
           {typeof support === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support) && (
-            <a className="text-sm font-semibold text-primary underline" href={`mailto:${support}`}>
-              Contact support
+            <a className="text-sm font-semibold text-brand underline" href={`mailto:${support}`}>
+              {t("gateSupport")}
             </a>
           )}
           <Button variant="ghost" onClick={() => void logout()}>
-            Sign out
+            {t("navSignOut")}
           </Button>
         </section>
       </div>

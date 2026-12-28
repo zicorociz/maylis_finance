@@ -80,13 +80,26 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 
 ---
 
-### 🚧 Langkah 5 — Empat Pos Virtual (berjalan, 2026-12-28)
+### ✅ Langkah 5 — Empat Pos Virtual + Redesign (2026-12-28)
 
-- **Migration** `20261229000000_virtual_pockets.sql` (jurnal `pocket_moves`, `transactions.pocket`, RPC `set_pockets` dan `pocket_summary`) dan `20261229003000_payday_month_end.sql` (tanggal gajian 1–31).
+- **Migration** `20261229000000_virtual_pockets.sql` (jurnal `pocket_moves`, `transactions.pocket`, RPC `set_pockets` dan `pocket_summary`) dan `20261229003000_payday_month_end.sql` (tanggal gajian 1–31). Jalankan sebelum deploy frontend.
 - **Perhitungan murni** `src/lib/{pockets,emergency-fund}.ts`; rumus di `docs/FINANCIAL_CONTRACT.md`.
-- **UI**: `/app/money-plan`, `pocket-card.tsx`, `pocket-breakdown.tsx`, `pocket-setup-dialog.tsx`, `money-profile-sheet.tsx`.
+- **Beranda** `/app`: `home-hero`, `info-banner`, `quick-actions`, `pocket-summary-card`. Dashboard lama ada di `/app/report`.
+- **Pos** `/app/money-plan`: `pocket-breakdown`, `pocket-setup-dialog`, `purchase-simulator`, `payday-card` (Pro), `money-profile-sheet`. Sumber pos di form pengeluaran: `pocket-source.tsx`.
 - **Free**: 4 pos, simulasi, sumber pos. **Pro**: tanggal gajian, pengali, dan target dana darurat kustom.
-- **Berikutnya**: tema terang/gelap dan biru langit, layar simulasi beli barang, pilihan sumber pos di `entry-dialog.tsx`, lalu migrasi pembersihan kolom lama setelah frontend baru aktif.
+- **Sesudah frontend ini aktif di production**: jalankan migrasi pembersihan kolom lama (paket terpisah).
+
+---
+
+## Pedoman desain (Clean Modern Fintech, terang/gelap, biru langit)
+
+- Pakai token, jangan warna mentah: `bg-card`, `bg-surface`, `bg-tint`, `text-foreground`, `text-muted-foreground`, `border-border`. Semua token ada di `src/styles.css` untuk `:root` dan `.dark`.
+- `bg-primary` (#0369A1) hanya untuk isian solid dengan teks putih. Tautan, ikon, dan teks aktif memakai `text-brand`. Teks bahaya/sukses: `text-danger`, `text-success`.
+- #38BDF8 hanya cahaya dekoratif atau aksen di mode hitam, jangan jadi latar teks putih.
+- Sudut `rounded-2xl`/`rounded-3xl`, border 1px, bayangan lembut (`shadow-soft`, `shadow-card`). Border hitam tebal dan bayangan keras dilarang.
+- Tema diatur `src/lib/theme.ts` (kunci `maylis_theme`, skrip anti-FOUC di `__root.tsx`).
+- Mobile-first 360–430px, target sentuh minimal 44px, setiap teks punya ID dan EN.
+- `tests/design.test.ts` menjaga kontras WCAG AA dan larangan gaya lama.
 
 ---
 

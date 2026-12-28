@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { formatDateID, todayISO } from "@/lib/money";
 import type { LedgerKindFilter } from "@/lib/finance";
+import type { PocketSource } from "@/lib/pockets";
 
 type Flavor = Exclude<LedgerKindFilter, "all">;
 
@@ -46,6 +47,12 @@ const TYPE_KEY: Record<string, TranslationKey> = {
   ewallet: "accTypeEwallet",
   cash: "accTypeCash",
   other: "accTypeOther",
+};
+
+export const POCKET_LABEL: Record<PocketSource, TranslationKey> = {
+  bulanan: "pocketTagMonthly",
+  tabungan: "pocketSavings",
+  darurat: "pocketEmergency",
 };
 
 export function useLabels() {

@@ -19,6 +19,7 @@ import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppBudgetRouteImport } from './routes/app.budget'
 import { Route as AppMoneyPlanRouteImport } from './routes/app.money-plan'
 import { Route as AppOnboardingRouteImport } from './routes/app.onboarding'
+import { Route as AppReportRouteImport } from './routes/app.report'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as AppTransactionsRouteImport } from './routes/app.transactions'
 import { Route as AppAccountsIndexRouteImport } from './routes/app.accounts.index'
@@ -74,6 +75,11 @@ const AppOnboardingRoute = AppOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportRoute = AppReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/app/budget': typeof AppBudgetRoute
   '/app/money-plan': typeof AppMoneyPlanRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/report': typeof AppReportRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/transactions': typeof AppTransactionsRoute
   '/app/': typeof AppIndexRoute
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/app/budget': typeof AppBudgetRoute
   '/app/money-plan': typeof AppMoneyPlanRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/report': typeof AppReportRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/transactions': typeof AppTransactionsRoute
   '/app': typeof AppIndexRoute
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/app/budget': typeof AppBudgetRoute
   '/app/money-plan': typeof AppMoneyPlanRoute
   '/app/onboarding': typeof AppOnboardingRoute
+  '/app/report': typeof AppReportRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/transactions': typeof AppTransactionsRoute
   '/app/': typeof AppIndexRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/app/budget'
     | '/app/money-plan'
     | '/app/onboarding'
+    | '/app/report'
     | '/app/settings'
     | '/app/transactions'
     | '/app/'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/app/budget'
     | '/app/money-plan'
     | '/app/onboarding'
+    | '/app/report'
     | '/app/settings'
     | '/app/transactions'
     | '/app'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/app/budget'
     | '/app/money-plan'
     | '/app/onboarding'
+    | '/app/report'
     | '/app/settings'
     | '/app/transactions'
     | '/app/'
@@ -274,6 +286,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOnboardingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/report': {
+      id: '/app/report'
+      path: '/report'
+      fullPath: '/app/report'
+      preLoaderRoute: typeof AppReportRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/settings': {
       id: '/app/settings'
       path: '/settings'
@@ -309,6 +328,7 @@ interface AppRouteChildren {
   AppBudgetRoute: typeof AppBudgetRoute
   AppMoneyPlanRoute: typeof AppMoneyPlanRoute
   AppOnboardingRoute: typeof AppOnboardingRoute
+  AppReportRoute: typeof AppReportRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTransactionsRoute: typeof AppTransactionsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -320,6 +340,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBudgetRoute: AppBudgetRoute,
   AppMoneyPlanRoute: AppMoneyPlanRoute,
   AppOnboardingRoute: AppOnboardingRoute,
+  AppReportRoute: AppReportRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTransactionsRoute: AppTransactionsRoute,
   AppIndexRoute: AppIndexRoute,

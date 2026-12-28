@@ -32,10 +32,10 @@ export function ErrorState({
       role="alert"
       className="card-surface flex flex-col items-center gap-3 px-5 py-10 text-center"
     >
-      <span className="icon-tile bg-destructive/10 text-destructive">
+      <span className="icon-tile bg-danger/10 text-danger">
         <AlertCircle size={22} />
       </span>
-      <h2 className="text-lg font-extrabold tracking-tight">{title ?? t("qsErrorTitle")}</h2>
+      <h2 className="text-lg font-bold tracking-tight">{title ?? t("qsErrorTitle")}</h2>
       <p className="max-w-md text-sm text-muted-foreground">{message ?? t("qsErrorBody")}</p>
       <Button variant="outline" onClick={retry}>
         <RefreshCw size={16} />
@@ -55,10 +55,10 @@ export function EmptyStateCard({
 }) {
   return (
     <section className="card-surface flex flex-col items-center gap-3 px-5 py-12 text-center">
-      <span className="icon-tile bg-primary/10 text-primary">
+      <span className="icon-tile bg-tint text-brand">
         <Wallet size={24} />
       </span>
-      <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>
+      <h2 className="text-lg font-bold tracking-tight">{title}</h2>
       <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
       {action}
     </section>

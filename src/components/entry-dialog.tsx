@@ -45,6 +45,7 @@ import {
   useAccounts,
   useCategories,
   useLedger,
+  usePocketSummary,
   useRefreshMoney,
   writeEntryPrefs,
   type AccountBalance,
@@ -54,7 +55,9 @@ import {
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { useLabels } from "@/lib/labels";
 import { usePrivacy, Money } from "@/lib/privacy";
+import { PocketSourcePicker } from "@/components/pocket-source";
 import { ErrorState, LoadingState } from "@/components/query-state";
+import type { PocketSource } from "@/lib/pockets";
 
 export type EntryMode =
   "expense" | "income" | "transfer" | "withdrawal" | "deposit" | "interest" | "fee";
@@ -106,14 +109,23 @@ function inferFeeKind(
   );
 }
 
+/** What a shortcut already knows; the member can still change everything. */
+export type EntryPreset = {
+  mode: "expense" | "income" | "transfer" | "atm" | "topup";
+  amount?: number;
+  pocket?: PocketSource;
+  description?: string;
+};
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   entry?: LedgerEntry | null;
   defaultAccountId?: string;
+  preset?: EntryPreset | undefined;
 };
 
-export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Props) {
+export function EntryDialog({ open, onOpenChange, entry, defaultAccountId, preset }: Props) {
   const { user } = useAuth();
   const { t } = useLanguage();
   const { categoryLabel } = useLabels();
@@ -146,6 +158,10 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
   const [date, setDate] = useState(todayISO());
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pocket, setPocket] = useState<PocketSource>("bulanan");
+  const [emergencyOk, setEmergencyOk] = useState(false);
+  const presetApplied = useRef(false);
+  const pockets = usePocketSummary(open ? user?.id : undefined).data;
   const [newCategory, setNewCategory] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
 
@@ -199,10 +215,25 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
       setDate(todayISO());
       setDescription("");
     }
+    setPocket(entry?.pocket ?? "bulanan");
+    setEmergencyOk(entry?.pocket === "darurat");
+    presetApplied.current = false;
     setNewCategory("");
     setAddingCategory(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, entry, defaultAccountId]);
+
+  // Apply a shortcut once per opening, as soon as the accounts it needs are loaded.
+  useEffect(() => {
+    if (!open || entry || !preset || presetApplied.current || active.length === 0) return;
+    presetApplied.current = true;
+    if (preset.mode === "atm" || preset.mode === "topup") pickQuick(preset.mode);
+    else pickMode(preset.mode);
+    if (preset.amount) setAmount(preset.amount);
+    if (preset.pocket) setPocket(preset.pocket);
+    if (preset.description) setDescription(preset.description);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, entry, preset, active]);
 
   const categoryType: "income" | "expense" =
     mode === "income" || mode === "interest" ? "income" : "expense";
@@ -302,6 +333,11 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
     setFee(value);
     setFeeKind(inferFeeKind(value, quickKind, feePresets));
   }
+  // Without pockets there is nothing to choose: everything is monthly money.
+  const choosesPocket =
+    mode === "expense" &&
+    pockets !== undefined &&
+    (pockets.configured || (entry?.pocket ?? "bulanan") !== "bulanan");
   const missingAccounts = isMovement && (!fromId || !toId || fromId === toId);
 
   const sourceBalance = isMovement
@@ -352,6 +388,10 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
     }
 
     setFormError("");
+    if (choosesPocket && pocket === "darurat" && !emergencyOk) {
+      setFormError(t("sourceConfirmFirst"));
+      return;
+    }
     if (!date || date > todayISO()) {
       setFormError(t("entryErrDate"));
       return;
@@ -386,6 +426,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
           date,
           description: description.trim() || null,
           ...(mode === "interest" && tax > 0 ? { tax } : {}),
+          ...(choosesPocket ? { pocket } : {}),
         };
         if (entry) await updateTransaction(entry.id, payload);
         else await createTransaction(payload, requestId.current);
@@ -505,7 +546,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
         ) : (
           <form onSubmit={submit} className="space-y-4">
             {formError && (
-              <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+              <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
                 {formError}
               </p>
             )}
@@ -513,7 +554,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
               <button
                 type="button"
                 onClick={() => setMode(null)}
-                className="text-xs font-medium text-primary underline underline-offset-2"
+                className="text-xs font-medium text-brand underline underline-offset-2"
               >
                 {t("entryChangeType")}
               </button>
@@ -608,7 +649,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                   </SelectContent>
                 </Select>
                 <details className="pt-1">
-                  <summary className="cursor-pointer py-2 text-xs font-medium text-primary">
+                  <summary className="cursor-pointer py-2 text-xs font-medium text-brand">
                     {t("entryAddCategory")}
                   </summary>
                   <div className="mt-2 flex gap-2">
@@ -638,6 +679,22 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 </details>
               </div>
             ) : null}
+
+            {choosesPocket && pockets && (
+              <PocketSourcePicker
+                summary={pockets}
+                original={entry ?? null}
+                amount={amount}
+                fee={fee}
+                value={pocket}
+                onChange={(next) => {
+                  setPocket(next);
+                  setEmergencyOk(false);
+                }}
+                confirmed={emergencyOk}
+                onConfirm={setEmergencyOk}
+              />
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -669,10 +726,10 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                             setFeeKind(preset.amount === 0 ? null : preset.kind);
                           }}
                           className={cn(
-                            "min-h-8 rounded-full border-2 px-3 py-1 text-xs font-bold transition-colors",
+                            "min-h-8 rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
                             isActive
-                              ? "border-black bg-primary text-primary-foreground"
-                              : "border-black bg-white hover:bg-muted",
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-input bg-card hover:bg-muted",
                           )}
                         >
                           {preset.label}
@@ -702,7 +759,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                   <Label htmlFor="entry-tax">{t("interestTaxLabel")}</Label>
                   <button
                     type="button"
-                    className="text-xs font-medium text-primary underline underline-offset-2"
+                    className="text-xs font-medium text-brand underline underline-offset-2"
                     onClick={() => setTax(Math.round(amount * 0.2 * 100) / 100)}
                   >
                     {t("interestTaxPct")}
@@ -713,10 +770,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
             )}
 
             {mode === "fee" && hasFeeOnSameDay && (
-              <p
-                role="alert"
-                className="rounded-xl bg-amber-50 p-3 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"
-              >
+              <p role="alert" className="rounded-xl bg-warning p-3 text-xs text-warning-foreground">
                 {t("doubleFeeWarning")}
               </p>
             )}
@@ -735,7 +789,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
 
             {hidden && <p className="text-xs text-muted-foreground">{t("entryPrivacyNote")}</p>}
             {missingAccounts && !toId ? (
-              <p role="status" className="text-xs font-bold text-destructive">
+              <p role="status" className="text-xs font-bold text-danger">
                 {t("entryChooseDestination")}
               </p>
             ) : null}
@@ -791,13 +845,13 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId }: Pro
                 {t("entrySourceBalance")} <Money value={sourceBalance} />
               </p>
               {sourceShort ? (
-                <p role="alert" className="mt-1 text-xs font-medium text-destructive">
+                <p role="alert" className="mt-1 text-xs font-medium text-danger">
                   {t("entryInsufficient")}
                 </p>
               ) : null}
             </div>
 
-            <div className="sticky bottom-0 -mx-6 flex gap-2 border-t-2 border-black bg-white px-6 py-3">
+            <div className="sticky -bottom-6 -mx-6 -mb-6 flex gap-2 border-t border-border bg-card px-6 py-3">
               <Button
                 type="button"
                 variant="outline"

@@ -86,7 +86,7 @@ export function PocketSetupDialog({
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           {error && (
-            <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
               {error}
             </p>
           )}
@@ -106,9 +106,9 @@ export function PocketSetupDialog({
               onValueChange={(v) => edit(() => setSavings(v))}
             />
           </div>
-          <div className="rounded-2xl border-2 border-black bg-[#F7F3EB] p-4" aria-live="polite">
+          <div className="rounded-2xl border border-border bg-surface p-4" aria-live="polite">
             {excess > 0 ? (
-              <p className="text-sm font-bold text-destructive" data-testid="pocket-form-over">
+              <p className="text-sm font-bold text-danger" data-testid="pocket-form-over">
                 {t("pocketFormOver", { amount: mask(excess) })}
               </p>
             ) : (
@@ -119,7 +119,7 @@ export function PocketSetupDialog({
             )}
           </div>
           <p className="text-xs text-muted-foreground">{t("planVirtualNote")}</p>
-          <div className="sticky bottom-0 -mx-6 flex gap-2 border-t-2 border-black bg-white px-6 py-3">
+          <div className="sticky -bottom-6 -mx-6 -mb-6 flex gap-2 border-t border-border bg-card px-6 py-3">
             <Button
               type="button"
               variant="outline"

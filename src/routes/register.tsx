@@ -142,7 +142,7 @@ function RegisterPage() {
           {otpError && (
             <p
               role="alert"
-              className="rounded-xl border-2 border-black bg-white p-3 text-sm font-semibold text-destructive shadow-[3px_3px_0px_0px_#000000]"
+              className="rounded-xl border border-border bg-card p-3 text-sm font-semibold text-danger shadow-soft"
             >
               {otpError}
             </p>
@@ -158,7 +158,7 @@ function RegisterPage() {
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))}
               placeholder="000000"
               aria-invalid={otpError ? true : undefined}
-              className="h-16 rounded-xl text-center text-3xl font-extrabold tracking-[0.4em] shadow-[4px_4px_0px_0px_#000000] md:text-3xl"
+              className="h-16 rounded-xl text-center text-3xl font-bold tracking-[0.4em] shadow-card md:text-3xl"
             />
           </div>
           <Button
@@ -188,11 +188,11 @@ function RegisterPage() {
             <Link to="/login">{t("regBackToLogin")}</Link>
           </Button>
         </div>
-        <p className="mt-4 text-xs font-medium text-[#222222]">
+        <p className="mt-4 text-xs font-medium text-muted-foreground">
           {t("regNoEmail")}{" "}
           <button
             type="button"
-            className="font-bold text-[#111111] underline"
+            className="font-bold text-foreground underline"
             onClick={() => setStep("form")}
           >
             {t("regEditEmail")}
@@ -209,7 +209,7 @@ function RegisterPage() {
       footer={
         <>
           {t("regHaveAccount")}{" "}
-          <Link to="/login" className="font-bold text-[#111111] hover:underline">
+          <Link to="/login" className="font-bold text-foreground hover:underline">
             {t("regLogIn")}
           </Link>
         </>
@@ -219,7 +219,7 @@ function RegisterPage() {
         {formError && (
           <p
             role="alert"
-            className="rounded-xl border-2 border-black bg-white p-3 text-sm font-semibold text-destructive shadow-[3px_3px_0px_0px_#000000]"
+            className="rounded-xl border border-border bg-card p-3 text-sm font-semibold text-danger shadow-soft"
           >
             {formError}
           </p>
@@ -275,7 +275,7 @@ function RegisterPage() {
             aria-describedby={mismatch ? "confirmPassword-error" : undefined}
           />
           {mismatch && (
-            <p id="confirmPassword-error" className="text-sm font-semibold text-destructive">
+            <p id="confirmPassword-error" className="text-sm font-semibold text-danger">
               {t("regMismatchInline")}
             </p>
           )}

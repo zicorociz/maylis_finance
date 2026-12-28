@@ -21,6 +21,8 @@ aturan yang wajib dipertahankan saat mengubah project.
 - Dashboard kekayaan aktual dan perubahan per periode.
 - Empat pos virtual lintas bank: dana darurat, tabungan, pengeluaran bulanan aman, dan pengeluaran harian aman.
 - Tanggal gajian kustom untuk jatah harian (Pro).
+- Simulasi beli barang dan pilihan sumber pos saat mencatat pengeluaran.
+- Tema putih (default) dan hitam dengan aksen biru langit.
 - Akun bank, e-wallet, tunai, dan lainnya.
 - Pemasukan, pengeluaran, bunga, biaya bank/admin, dan transfer internal.
 - Koreksi saldo bertanggal yang tidak dapat diedit atau dihapus.
@@ -125,13 +127,14 @@ docs/
 | `/` | Landing/public entry |
 | `/login`, `/register` | Sign-in dan registrasi |
 | `/forgot-password`, `/reset-password` | Pemulihan password |
-| `/app` | Dashboard overview |
+| `/app` | Beranda: total uang, aksi cepat, pos, transaksi terakhir |
+| `/app/report` | Laporan lengkap: grafik, biaya bank, pencocokan saldo |
 | `/app/accounts` | Daftar dan pengelolaan akun |
 | `/app/accounts/:accountId` | Detail akun dan koreksi |
 | `/app/transactions` | Ledger, pencarian, filter, dan pagination |
 | `/app/onboarding` | Onboarding member aktif |
 | `/app/settings` | Profil, bahasa/privasi, dan password |
-| `/app/money-plan` | Empat pos virtual dan pengaturannya |
+| `/app/money-plan` | Pos virtual, simulasi beli barang, siklus gajian (Pro) |
 | `/app/budget` | Halaman scope yang belum diimplementasikan |
 
 Protected route `/app` memerlukan:
@@ -333,18 +336,18 @@ Harness membuat mock Auth schema dan roles sendiri.
 
 ## Cakupan verifikasi
 
-Catatan verifikasi lokal terakhir (2026-12-28, setelah pos virtual):
+Catatan verifikasi lokal terakhir (2026-12-28, setelah pos virtual dan redesign):
 
 | Cek | Status lokal |
 | --- | --- |
 | TypeScript (`npm run typecheck`) | PASS |
 | ESLint (`npm run lint`) | PASS — 0 error, 16 warning React Fast Refresh lama |
-| Unit, state, dan payments (`npm test`) | PASS — 53/53 |
+| Unit, state, dan payments (`npm test`) | PASS — 58/58 |
 | SQL regression PGlite (`npm run test:db`) | PASS — 94/94 (PGlite) |
 | Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 10/10 (PGlite) |
 | Vercel production build (`npm run build`) | PASS (`.vercel/output/`) |
 | Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
-| Browser journeys (Playwright, fixture lokal) | PASS — 38/38 |
+| Browser journeys (Playwright, fixture lokal) | PASS — 42/42 |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |
 | Hosted Supabase Auth/PostgREST | BELUM DILAKSANAKAN |
 

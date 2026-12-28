@@ -14,13 +14,10 @@ import {
   type PocketSummary,
 } from "@/lib/finance";
 import { useLanguage } from "@/lib/i18n";
-import { formatDateID } from "@/lib/money";
-import { spendingPeriod } from "@/lib/pockets";
 
 type Form = {
   dependents: DependentsProfile | "";
   estimate: number;
-  payday: string;
   multiplier: string;
   target: number;
 };
@@ -29,7 +26,6 @@ function initialForm(p: PocketSummary["profile"]): Form {
   return {
     dependents: p?.dependents_profile ?? "",
     estimate: p?.manual_monthly_expense ?? 0,
-    payday: p?.payday ? String(p.payday) : "",
     multiplier: p?.custom_multiplier ? String(p.custom_multiplier) : "",
     target: p?.manual_ef_target ?? 0,
   };
@@ -63,7 +59,6 @@ export function MoneyProfileSheet({
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
-  const period = spendingPeriod(summary.asOf, form.payday ? Number(form.payday) : null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -77,7 +72,6 @@ export function MoneyProfileSheet({
     const patch: Partial<MoneyProfile> = {};
     if (form.dependents !== before.dependents) patch.dependents_profile = form.dependents || null;
     if (form.estimate !== before.estimate) patch.manual_monthly_expense = form.estimate || null;
-    if (form.payday !== before.payday) patch.payday = form.payday ? Number(form.payday) : null;
     if (form.multiplier !== before.multiplier)
       patch.custom_multiplier = form.multiplier
         ? (Number(form.multiplier) as MoneyProfile["custom_multiplier"])
@@ -106,7 +100,7 @@ export function MoneyProfileSheet({
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           {error && (
-            <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
               {error}
             </p>
           )}
@@ -137,32 +131,6 @@ export function MoneyProfileSheet({
           {pro ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor="plan-payday">{t("profilePayday")}</Label>
-                <select
-                  id="plan-payday"
-                  className="native-select"
-                  value={form.payday}
-                  onChange={(e) => set("payday", e.target.value)}
-                >
-                  <option value="">{t("profilePaydayCalendar")}</option>
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>
-                      {t("profilePaydayDay", { n })}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs font-semibold" data-testid="payday-preview">
-                  {t("profilePaydayPreview", {
-                    from: formatDateID(period.start),
-                    to: formatDateID(period.end),
-                    n: period.daysLeft,
-                  })}
-                </p>
-                {Number(form.payday) > 28 && (
-                  <p className="text-xs text-muted-foreground">{t("profilePaydayShort")}</p>
-                )}
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="plan-multiplier">{t("profileMultiplier")}</Label>
                 <select
                   id="plan-multiplier"
@@ -189,9 +157,9 @@ export function MoneyProfileSheet({
               </div>
             </>
           ) : (
-            <UpgradeCard reason={t("profileProReason")} compact />
+            <UpgradeCard reason={t("efProReason")} compact />
           )}
-          <div className="sticky bottom-0 -mx-6 flex gap-2 border-t-2 border-black bg-white px-6 py-3">
+          <div className="sticky -bottom-6 -mx-6 -mb-6 flex gap-2 border-t border-border bg-card px-6 py-3">
             <Button
               type="button"
               variant="outline"

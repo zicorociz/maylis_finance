@@ -76,7 +76,7 @@ function ResetPasswordPage() {
     <AuthLayout title={t("resetTitle")} description={t("resetDesc")}>
       <form onSubmit={onSubmit} className="space-y-5">
         {formError && (
-          <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+          <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
             {formError}
           </p>
         )}

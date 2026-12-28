@@ -12,8 +12,8 @@ import {
 import { TransactionDetailDialog } from "@/components/transaction-detail-dialog";
 import { cn } from "@/lib/utils";
 import { formatIDR } from "@/lib/money";
-import { useLabels } from "@/lib/labels";
 import { useLanguage } from "@/lib/i18n";
+import { POCKET_LABEL, useLabels } from "@/lib/labels";
 import {
   entryEffectOnAccount,
   entryFlavor,
@@ -77,104 +77,110 @@ export function LedgerList({
     );
   }
 
-  let lastDay = "";
+  const days: { day: string; entries: LedgerEntry[] }[] = [];
+  for (const entry of entries) {
+    const day = dayLabel(entry.date);
+    if (days.at(-1)?.day === day) days.at(-1)!.entries.push(entry);
+    else days.push({ day, entries: [entry] });
+  }
 
   return (
     <>
-      <ul className="space-y-2">
-        {entries.map((entry) => {
-          const flavor = entryFlavor(entry, accounts);
-          const isMovement =
-            flavor === "transfer" || flavor === "withdrawal" || flavor === "deposit";
-          const Icon = ICON[flavor];
+      <div className="space-y-5">
+        {days.map(({ day, entries: dayEntries }) => (
+          <section key={dayEntries[0]!.id}>
+            <h3 className="mb-2 px-1 text-xs font-semibold text-muted-foreground">{day}</h3>
+            <ul className="card-surface divide-y divide-border overflow-hidden">
+              {dayEntries.map((entry) => {
+                const flavor = entryFlavor(entry, accounts);
+                const isMovement =
+                  flavor === "transfer" || flavor === "withdrawal" || flavor === "deposit";
+                const Icon = ICON[flavor];
 
-          const effect = perspectiveAccountId
-            ? entryEffectOnAccount(entry, perspectiveAccountId)
-            : isMovement
-              ? -entry.fee
-              : entryEffectOnAccount(entry, entry.accountId!);
-          const positive = effect > 0;
+                const effect = perspectiveAccountId
+                  ? entryEffectOnAccount(entry, perspectiveAccountId)
+                  : isMovement
+                    ? -entry.fee
+                    : entryEffectOnAccount(entry, entry.accountId!);
+                const positive = effect > 0;
 
-          const title = isMovement
-            ? `${accountName(entry.fromAccountId)} → ${accountName(entry.toAccountId)}`
-            : (categoryName(entry.categoryId) ?? flavorLabel(flavor));
+                const title = isMovement
+                  ? `${accountName(entry.fromAccountId)} → ${accountName(entry.toAccountId)}`
+                  : (categoryName(entry.categoryId) ?? flavorLabel(flavor));
 
-          const subtitle = isMovement
-            ? [
-                flavorLabel(flavor),
-                hidden && entry.description ? t("ledgerNoteHidden") : entry.description,
-                entry.fee > 0 ? feeText(entry.fee) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : [
-                hidden && entry.description ? t("ledgerNoteHidden") : entry.description,
-                accountName(entry.accountId),
-                entry.fee > 0 ? feeText(entry.fee) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ");
+                const subtitle = isMovement
+                  ? [
+                      flavorLabel(flavor),
+                      hidden && entry.description ? t("ledgerNoteHidden") : entry.description,
+                      entry.fee > 0 ? feeText(entry.fee) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : [
+                      hidden && entry.description ? t("ledgerNoteHidden") : entry.description,
+                      accountName(entry.accountId),
+                      entry.fee > 0 ? feeText(entry.fee) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
 
-          const day = dayLabel(entry.date);
-          const showDay = day !== lastDay;
-          lastDay = day;
+                const label = isMovement
+                  ? entry.fee > 0
+                    ? feeText(entry.fee)
+                    : t("ledgerInternal")
+                  : flavor === "expense"
+                    ? t(POCKET_LABEL[entry.pocket ?? "bulanan"])
+                    : flavorLabel(flavor);
 
-          return (
-            <li key={`${entry.kind}-${entry.id}`}>
-              {showDay ? (
-                <p className="mb-1.5 mt-4 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground first:mt-0">
-                  {day}
-                </p>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setSelected(entry)}
-                className={cn(
-                  "ledger-row card-surface flex w-full items-center gap-3 p-4 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isMovement && "bg-muted/30",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex size-10 shrink-0 items-center justify-center rounded-full",
-                    isMovement
-                      ? "bg-muted text-muted-foreground"
-                      : positive
-                        ? "bg-success/10 text-success"
-                        : "bg-muted text-foreground",
-                  )}
-                  aria-hidden="true"
-                >
-                  <Icon className="size-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
-                </span>
-                <span className="shrink-0 text-right">
-                  <span
-                    className={cn(
-                      "block text-sm font-semibold tabular-nums",
-                      positive ? "text-success" : "text-foreground",
-                    )}
-                  >
-                    {isMovement && !perspectiveAccountId ? (
-                      <Money value={entry.amount} />
-                    ) : (
-                      <Money signed value={effect} />
-                    )}
-                  </span>
-                  {isMovement ? (
-                    <span className="block text-[0.68rem] text-muted-foreground">
-                      {entry.fee > 0 ? feeText(entry.fee) : t("ledgerInternal")}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                return (
+                  <li key={`${entry.kind}-${entry.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(entry)}
+                      className="ledger-row flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                          isMovement ? "bg-muted text-muted-foreground" : "bg-tint text-brand",
+                        )}
+                        aria-hidden="true"
+                      >
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {subtitle}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span
+                          className={cn(
+                            "block text-sm font-semibold tabular-nums",
+                            isMovement && !perspectiveAccountId
+                              ? "text-foreground"
+                              : positive
+                                ? "text-success"
+                                : effect < 0 && "text-danger",
+                          )}
+                        >
+                          {isMovement && !perspectiveAccountId ? (
+                            <Money value={entry.amount} />
+                          ) : (
+                            <Money signed value={effect} />
+                          )}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">{label}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
 
       <TransactionDetailDialog
         entry={selected}
