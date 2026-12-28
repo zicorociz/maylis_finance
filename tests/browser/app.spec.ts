@@ -841,3 +841,155 @@ test("Register: verification step can go back to login or edit the email", async
     await f.close();
   }
 });
+
+test("Money plan: honest unknown, estimate, account purposes and narrow screens", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.page.goto("/app");
+    const card = f.page.getByTestId("readiness-card");
+    await expect(card).toContainText("Not enough data yet");
+    await screenshot(f.page, "mobile-hub-readiness");
+    await card.click();
+    await expect(f.page).toHaveURL(/\/app\/money-plan$/);
+    await expect(f.page.getByTestId("readiness-safe")).toHaveText("Cannot be calculated yet");
+    await expect(f.page.getByTestId("pocket-investable")).toContainText("—");
+    await screenshot(f.page, "mobile-plan-unknown");
+
+    await f.page.getByRole("button", { name: "Open settings" }).click();
+    const dialog = f.page.getByRole("dialog");
+    await dialog.getByLabel("Who depends on your income?").selectOption("single");
+    await dialog
+      .getByLabel("Do you have paylater or credit-card debt that charges interest?")
+      .selectOption("no");
+    await dialog.getByLabel("Estimated monthly spending").fill("2000000");
+    await dialog.getByLabel("Rainy day").selectOption("darurat");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    // Rp3,5 jt tagged as emergency money, against a 3 x Rp2 jt target of Rp6 jt.
+    await expect(f.page.getByTestId("readiness-safe")).not.toHaveText("Cannot be calculated yet");
+    await expect(f.page.getByTestId("readiness-score")).toContainText("out of 100");
+    await expect(f.page.getByTestId("pocket-emergency")).not.toContainText("—");
+    await f.page.evaluate(() => window.scrollTo(0, 0));
+    await screenshot(f.page, "mobile-plan-assessed");
+
+    for (const width of [320, 360, 430]) {
+      await f.page.setViewportSize({ width, height: 800 });
+      expect(
+        await f.page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+    }
+    expect(f.unexpected).toEqual([]);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Money plan on the Free plan in Indonesian explains Pro and hides amounts in privacy", async ({
+  browser,
+}) => {
+  const f = await fixture(browser, { plan: "free", lang: "id" });
+  try {
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.context.addInitScript((id) => {
+      localStorage.setItem("maylis.privacy." + id, "1");
+    }, f.uid);
+    await f.page.goto("/app/money-plan");
+    await expect(f.page.getByTestId("readiness-status")).toContainText("Belum bisa dinilai");
+    await expect(f.page.getByTestId("pocket-goals")).toContainText("••••••");
+    // Free sees the classes and the disclaimer, not the simulator.
+    const guide = f.page.getByTestId("asset-guide");
+    await expect(guide.getByTestId("asset-disclaimer")).toContainText("berizin OJK");
+    await expect(guide.getByTestId("upgrade-card")).toBeVisible();
+    await expect(guide.getByLabel("Profil risiko")).toHaveCount(0);
+    await f.page.getByRole("button", { name: "Pengaturan penilaian" }).click();
+    const dialog = f.page.getByRole("dialog");
+    await expect(dialog.getByTestId("upgrade-card")).toBeVisible();
+    await expect(dialog.getByLabel("Pengali dana darurat")).toHaveCount(0);
+    await f.page.waitForTimeout(400); // dialog fade-in
+    await screenshot(f.page, "mobile-plan-free-id");
+    expect(f.unexpected).toEqual([]);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Asset guide: saved profile and horizon, exact simulation, fits 360 to 430 pixels", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    // Rp2 jt estimate x 3 = Rp6 jt fund: full once Rainy day is tagged, so there is a safe amount.
+    await f.asUser(async () => {
+      await f.db.query("select public.save_money_profile($1)", [
+        JSON.stringify({
+          dependents_profile: "single",
+          has_high_interest_debt: false,
+          manual_monthly_expense: "2000000",
+        }),
+      ]);
+      await f.db.query("select public.set_account_purpose($1,'darurat')", [f.ids.b]);
+    });
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.page.goto("/app");
+    await expect(f.page.getByTestId("readiness-card")).toContainText("Emergency fund 100%");
+    await f.page.goto("/app/money-plan");
+    await expect(f.page.getByTestId("readiness-status")).toContainText("Start gradually");
+    const guide = f.page.getByTestId("asset-guide");
+    await expect(guide.getByTestId("asset-disclaimer")).toContainText("not investment advice");
+    await expect(guide.getByTestId("asset-choose")).toBeVisible();
+
+    await guide.getByLabel("Risk profile").selectOption("moderate");
+    await expect(guide.getByLabel("Risk profile")).toBeEnabled();
+    await guide.getByLabel("When will you need the money?").selectOption("y1_3");
+    await expect(guide.getByTestId("asset-mid")).toContainText("50%");
+    await guide.getByLabel("Amount to simulate").fill("7500000");
+    await expect(guide.getByTestId("asset-low")).toContainText("Rp3.000.000");
+    await expect(guide.getByTestId("asset-mid")).toContainText("Rp3.750.000");
+    await expect(guide.getByTestId("asset-growth")).toContainText("Rp750.000");
+    await expect(guide.getByTestId("asset-above-safe")).toBeVisible();
+    await guide.getByLabel("Amount to simulate").fill("1000000");
+    await expect(guide.getByTestId("assetNoteSbnMinimum")).toBeVisible();
+
+    // The choices are stored in PostgreSQL, so they survive a reload.
+    await f.page.reload();
+    await expect(guide.getByLabel("Risk profile")).toHaveValue("moderate");
+    await expect(guide.getByLabel("When will you need the money?")).toHaveValue("y1_3");
+
+    for (const width of [360, 390, 430]) {
+      await f.page.setViewportSize({ width, height: 800 });
+      const clipped = await f.page.evaluate(() =>
+        [...document.querySelectorAll("main *")]
+          .filter((el) => {
+            const box = el.getBoundingClientRect();
+            return box.width > 0 && (box.right > window.innerWidth + 0.5 || box.left < -0.5);
+          })
+          .map((el) => el.tagName + "." + el.getAttribute("class")),
+      );
+      expect(clipped, `clipped at ${width}px`).toEqual([]);
+      await screenshot(f.page, `asset-guide-${width}`);
+    }
+
+    await f.context.addInitScript(() => {
+      if (location.origin === "http://127.0.0.1:4173") localStorage.setItem("maylis_lang", "id");
+    });
+    await f.page.setViewportSize({ width: 360, height: 800 });
+    await f.page.reload();
+    await expect(guide.getByTestId("asset-disclaimer")).toContainText("bukan nasihat");
+    await expect(guide.getByTestId("asset-low")).toContainText("Risiko rendah");
+    await screenshot(f.page, "asset-guide-id-360");
+    await guide.getByLabel("Kapan uangnya akan dipakai?").selectOption("lt1");
+    await expect(guide.getByTestId("assetNoteShort")).toBeVisible();
+    await expect(guide.getByTestId("asset-growth")).toHaveCount(0);
+    expect(f.unexpected).toEqual([]);
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});

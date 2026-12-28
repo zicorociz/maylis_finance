@@ -166,6 +166,106 @@ await test("Upgraded legacy data starts with empty reconciliations and a working
   );
   await f.db.exec("COMMIT");
 });
+await test("Allocation migration leaves upgraded balances alone and can be run again", async (f) => {
+  await f.db.query(
+    "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'expense',20,'2026-02-01')",
+    [f.u, f.a],
+  );
+  const mine = files.find((n) => n.endsWith("_money_allocation.sql"));
+  for (const n of files.slice(5).filter((n) => n < mine)) await f.db.exec(migration(n));
+  const balances = async () =>
+    (
+      await f.db.query(
+        "select account_id,sum(delta)::text as balance from public.account_movements group by account_id order by account_id",
+      )
+    ).rows;
+  const before = await balances();
+  await f.db.exec(migration(mine));
+  assert.deepEqual(await balances(), before);
+  await f.db.exec(migration(mine));
+  assert.deepEqual(await balances(), before);
+  for (const n of files.filter((n) => n > mine)) await f.db.exec(migration(n));
+  assert.equal(Number(await f.scalar("select count(*) from public.account_purposes")), 0);
+  assert.equal(Number(await f.scalar("select count(*) from public.money_profiles")), 0);
+  await f.db.exec("BEGIN;SET LOCAL ROLE service_role");
+  await f.db.query("select public.provision_access($1,'active','reviewed-member')", [f.u]);
+  await f.db.exec("SET LOCAL ROLE authenticated");
+  await f.db.query("select set_config('request.jwt.claim.sub',$1,true)", [f.u]);
+  const summary = await f.scalar(
+    "select public.dashboard_summary('2026-01-01',public.book_today())",
+  );
+  assert.equal(Number(summary.reconciliation_gap), 0);
+  assert.equal(Number(summary.total_money), 80);
+  const snapshot = await f.scalar("select public.money_health_snapshot()");
+  assert.equal(Number(snapshot.total_money), 80);
+  assert.equal(Number(snapshot.balances.auto), 80);
+  assert.equal(snapshot.first_entry_date, "2026-02-01");
+  await f.db.exec("COMMIT");
+});
+await test("Pocket migration converts account purposes once, keeps balances and the old app's calls", async (f) => {
+  const pocketFile = files.find((n) => n.endsWith("_virtual_pockets.sql"));
+  const add = async (name, amount) => {
+    const id = randomUUID();
+    await f.db.query(
+      "insert into public.accounts(id,user_id,name,type,initial_balance,created_at) values($1,$2,$3,'bank',$4,'2026-01-01')",
+      [id, f.u, name, amount],
+    );
+    return id;
+  };
+  const savings = await add("Savings", 30),
+    invest = await add("Invest", 50);
+  await f.db.query(
+    "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'expense',20,'2026-02-01')",
+    [f.u, f.a],
+  );
+  for (const n of files.slice(5).filter((n) => n < pocketFile)) await f.db.exec(migration(n));
+  await f.db.query(
+    "insert into public.account_purposes(user_id,account_id,purpose) values($1,$2,'darurat'),($1,$3,'tabungan'),($1,$4,'investasi')",
+    [f.u, f.a, savings, invest],
+  );
+  const balances = async () =>
+    (
+      await f.db.query(
+        "select account_id,balance::text from public.account_balances order by account_id",
+      )
+    ).rows;
+  const before = await balances();
+  const pockets = async () =>
+    (
+      await f.db.query(
+        "select pocket,amount::float8 amount,source from public.pocket_moves order by pocket",
+      )
+    ).rows;
+  const converted = [
+    { pocket: "darurat", amount: 80, source: "conversion" },
+    { pocket: "tabungan", amount: 80, source: "conversion" },
+  ];
+  await f.db.exec(migration(pocketFile));
+  assert.deepEqual(await balances(), before);
+  assert.deepEqual(await pockets(), converted);
+  await f.db.exec(migration(pocketFile));
+  assert.deepEqual(await balances(), before);
+  assert.deepEqual(await pockets(), converted);
+  assert.equal(
+    Number(await f.scalar("select count(*) from public.transactions where pocket<>'bulanan'")),
+    0,
+  );
+  await f.db.exec("BEGIN;SET LOCAL ROLE service_role");
+  await f.db.query("select public.provision_access($1,'active','reviewed-member')", [f.u]);
+  await f.db.exec("SET LOCAL ROLE authenticated");
+  await f.db.query("select set_config('request.jwt.claim.sub',$1,true)", [f.u]);
+  const s = await f.scalar("select public.pocket_summary()");
+  assert.deepEqual(
+    [s.configured, Number(s.total_money), Number(s.emergency), Number(s.savings)],
+    [true, 160, 80, 80],
+  );
+  const d = await f.scalar("select public.dashboard_summary('2026-01-01',public.book_today())");
+  assert.equal(Number(d.reconciliation_gap), 0);
+  // The app deployed before this migration still works until it is replaced.
+  assert.equal(Number((await f.scalar("select public.money_health_snapshot()")).total_money), 160);
+  await f.db.query("select public.set_account_purpose($1,null)", [invest]);
+  await f.db.exec("COMMIT");
+});
 await test("Cross-user legacy account references stop upgrade without deleting evidence", async (f) => {
   await f.db.query(
     "insert into public.transactions(user_id,account_id,type,amount,transaction_date) values($1,$2,'income',20,'2026-02-01')",

@@ -490,6 +490,24 @@ await reconciliationTests({
 });
 const { proTests } = await import("./database-pro.mjs");
 await proTests({ test, fixture, q, scalar, role, owner, provision, account, rejects });
+const { allocationTests } = await import("./database-allocation.mjs");
+await allocationTests({
+  test,
+  fixture,
+  q,
+  scalar,
+  role,
+  owner,
+  provision,
+  account,
+  entry,
+  tx,
+  tr,
+  rejects,
+  today,
+});
+const { pocketTests } = await import("./database-pockets.mjs");
+await pocketTests({ test, fixture, q, scalar, role, owner, provision, account, tx, tr, rejects });
 const { permissionTests } = await import("./database-permissions.mjs");
 await permissionTests({
   test,
