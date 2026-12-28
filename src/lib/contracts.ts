@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { toMinor } from "./money";
+import type { MoneySnapshot } from "./readiness";
 export const moneyValue = z
   .union([
     z.number().finite(),
@@ -306,3 +307,63 @@ export function mapFeeLeak(data: unknown) {
   };
 }
 export type FeeLeakReport = ReturnType<typeof mapFeeLeak>;
+
+const nonNegativeMoney = moneyValue.refine((n) => n >= 0, "Invalid money response");
+const purpose = z.enum(["operasional", "darurat", "tabungan", "investasi"]);
+export const moneyHealthSchema = z
+  .object({
+    as_of: date,
+    first_entry_date: date.nullable(),
+    last_activity_date: date.nullable(),
+    months: z
+      .array(
+        z
+          .object({
+            month: date,
+            income: nonNegativeMoney,
+            outflow: nonNegativeMoney,
+            expense_entries: z.number().int().min(0),
+            negative_adjustments: nonNegativeMoney,
+          })
+          .strict(),
+      )
+      .length(3),
+    current_month: z
+      .object({ month: date, outflow: nonNegativeMoney, invested: nonNegativeMoney })
+      .strict(),
+    balances: z
+      .object({
+        auto: nonNegativeMoney,
+        operasional: nonNegativeMoney,
+        darurat: nonNegativeMoney,
+        tabungan: nonNegativeMoney,
+        investasi: nonNegativeMoney,
+      })
+      .strict(),
+    total_money: nonNegativeMoney,
+    archived_money: nonNegativeMoney,
+    account_count: z.number().int().min(0),
+    purposes: z.record(z.string().uuid(), purpose),
+    profile: z
+      .object({
+        dependents_profile: z.enum(["single", "supporting", "family", "irregular"]).nullable(),
+        manual_monthly_expense: nonNegativeMoney.nullable(),
+        has_high_interest_debt: z.boolean().nullable(),
+        custom_multiplier: z
+          .union([z.literal(3), z.literal(6), z.literal(9), z.literal(12)])
+          .nullable(),
+        manual_ef_target: nonNegativeMoney.nullable(),
+        risk_profile: z.enum(["conservative", "moderate", "aggressive"]).nullable(),
+        horizon: z.enum(["lt1", "y1_3", "gt3"]).nullable(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export function mapMoneyHealth(data: unknown): MoneySnapshot {
+  const r = moneyHealthSchema.parse(data);
+  // The server reads the total separately from the buckets; a mismatch is an error, never a guess.
+  const buckets = Object.values(r.balances).reduce((sum, v) => sum + toMinor(v), 0);
+  if (buckets !== toMinor(r.total_money)) throw new Error("Inconsistent money health response");
+  return r;
+}

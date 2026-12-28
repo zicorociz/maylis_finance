@@ -70,6 +70,11 @@ skip_fee_posting: {Args:{p_schedule_id:string;p_period:string};Returns:undefined
 reconcile_account: {Args:{p_account_id:string;p_date:string;p_statement_balance:string;p_note?:string;p_request_id?:string;p_expected_computed?:string};Returns:Json};
 account_balance_as_of: {Args:{p_account_id:string;p_date:string};Returns:string};
 fee_leak_report: {Args:{p_from:string;p_through:string;p_account_id?:string};Returns:Json};
+money_health_snapshot: {Args:Record<string,never>;Returns:Json};
+pocket_summary: {Args:Record<string,never>;Returns:Json};
+set_pockets: {Args:{p_emergency:string;p_savings:string;p_expected_emergency:string;p_expected_savings:string;p_request_id:string};Returns:string};
+save_money_profile: {Args:{p_payload:Json};Returns:undefined};
+set_account_purpose: {Args:{p_account_id:string;p_purpose:string};Returns:undefined};
 };Enums: Record<string,never>;CompositeTypes: Record<string,never>;
 }};
 export type Tables<T extends keyof (Database['public']['Tables'] & Database['public']['Views'])> = (Database['public']['Tables'] & Database['public']['Views'])[T]['Row'];

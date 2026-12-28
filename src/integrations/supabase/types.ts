@@ -45,6 +45,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      account_purposes: {
+        Row: {
+          user_id: string;
+          account_id: string;
+          purpose: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          account_id: string;
+          purpose: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          account_id?: string;
+          purpose?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       account_reconciliations: {
         Row: {
           id: string;
@@ -270,6 +291,78 @@ export type Database = {
         };
         Relationships: [];
       };
+      money_profiles: {
+        Row: {
+          user_id: string;
+          dependents_profile: string | null;
+          manual_monthly_expense: number | null;
+          has_high_interest_debt: boolean | null;
+          custom_multiplier: string | null;
+          manual_ef_target: number | null;
+          risk_profile: string | null;
+          horizon: string | null;
+          updated_at: string;
+          pockets_set_at: string | null;
+          payday: string | null;
+        };
+        Insert: {
+          user_id: string;
+          dependents_profile?: string | null;
+          manual_monthly_expense?: number | null;
+          has_high_interest_debt?: boolean | null;
+          custom_multiplier?: string | null;
+          manual_ef_target?: number | null;
+          risk_profile?: string | null;
+          horizon?: string | null;
+          updated_at?: string;
+          pockets_set_at?: string | null;
+          payday?: string | null;
+        };
+        Update: {
+          user_id?: string;
+          dependents_profile?: string | null;
+          manual_monthly_expense?: number | null;
+          has_high_interest_debt?: boolean | null;
+          custom_multiplier?: string | null;
+          manual_ef_target?: number | null;
+          risk_profile?: string | null;
+          horizon?: string | null;
+          updated_at?: string;
+          pockets_set_at?: string | null;
+          payday?: string | null;
+        };
+        Relationships: [];
+      };
+      pocket_moves: {
+        Row: {
+          id: string;
+          user_id: string;
+          pocket: string;
+          amount: number;
+          booked_date: string;
+          source: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          pocket: string;
+          amount: number;
+          booked_date?: string;
+          source?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          pocket?: string;
+          amount?: number;
+          booked_date?: string;
+          source?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;
@@ -325,6 +418,7 @@ export type Database = {
           tax_amount: number;
           schedule_id: string | null;
           schedule_period: string | null;
+          pocket: string;
         };
         Insert: {
           id?: string;
@@ -341,6 +435,7 @@ export type Database = {
           tax_amount?: number;
           schedule_id?: string | null;
           schedule_period?: string | null;
+          pocket?: string;
         };
         Update: {
           id?: string;
@@ -357,6 +452,7 @@ export type Database = {
           tax_amount?: number;
           schedule_id?: string | null;
           schedule_period?: string | null;
+          pocket?: string;
         };
         Relationships: [];
       };
@@ -482,6 +578,7 @@ export type Database = {
           fee_account_id: string | null;
           tax: number | null;
           schedule_id: string | null;
+          pocket: string | null;
         };
         Relationships: [];
       };
@@ -549,6 +646,23 @@ export type Database = {
       fee_leak_report: {
         Args: { p_from: string; p_through: string; p_account_id?: string };
         Returns: Json;
+      };
+      money_health_snapshot: { Args: Record<string, never>; Returns: Json };
+      pocket_summary: { Args: Record<string, never>; Returns: Json };
+      set_pockets: {
+        Args: {
+          p_emergency: string;
+          p_savings: string;
+          p_expected_emergency: string;
+          p_expected_savings: string;
+          p_request_id: string;
+        };
+        Returns: string;
+      };
+      save_money_profile: { Args: { p_payload: Json }; Returns: undefined };
+      set_account_purpose: {
+        Args: { p_account_id: string; p_purpose: string };
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;

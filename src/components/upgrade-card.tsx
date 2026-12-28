@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ASSET_GUIDE_ENABLED } from "@/lib/asset-guide";
 import { createProCheckoutUrl } from "@/lib/checkout";
 import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,15 @@ export function UpgradeCard({ reason, compact = false, className }: Props) {
         <>
           <p className="mt-2 break-words text-xs">{t("proDesc")}</p>
           <ul className="mt-2 space-y-1 text-xs font-bold">
-            {(["proFeatureAccounts", "proFeatureAdmin", "proFeatureLeak"] as const).map((key) => (
+            {(
+              [
+                "proFeatureAccounts",
+                "proFeatureAdmin",
+                "proFeatureLeak",
+                "proFeaturePlan",
+                ...(ASSET_GUIDE_ENABLED ? (["proFeatureGuide"] as const) : []),
+              ] as const
+            ).map((key) => (
               <li key={key} className="flex items-start gap-1.5">
                 <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 break-words">{t(key)}</span>

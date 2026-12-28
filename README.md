@@ -19,6 +19,8 @@ aturan yang wajib dipertahankan saat mengubah project.
 ## Ringkasan fitur
 
 - Dashboard kekayaan aktual dan perubahan per periode.
+- Pembagian uang (harian, dana darurat, tabungan, siap investasi), skor dan status kesiapan investasi.
+- Panduan kelas aset edukatif menurut profil risiko dan jangka waktu (Pro). Bukan nasihat investasi berizin OJK.
 - Akun bank, e-wallet, tunai, dan lainnya.
 - Pemasukan, pengeluaran, bunga, biaya bank/admin, dan transfer internal.
 - Koreksi saldo bertanggal yang tidak dapat diedit atau dihapus.
@@ -129,6 +131,7 @@ docs/
 | `/app/transactions` | Ledger, pencarian, filter, dan pagination |
 | `/app/onboarding` | Onboarding member aktif |
 | `/app/settings` | Profil, bahasa/privasi, dan password |
+| `/app/money-plan` | Pembagian uang dan kesiapan investasi |
 | `/app/budget` | Halaman scope yang belum diimplementasikan |
 
 Protected route `/app` memerlukan:
@@ -197,6 +200,7 @@ RPC utama:
 - `manage_fee_schedule` untuk buat/ubah/nonaktifkan jadwal admin bulanan.
 - `post_due_fees` untuk posting admin bulanan yang belum tercatat (idempoten per periode).
 - `skip_fee_posting` untuk membatalkan posting bulan ini ("Bulan ini gratis").
+- `save_money_profile` dan `set_account_purpose` untuk pengaturan pembagian uang (tidak memindahkan uang).
 
 Setiap mutation member harus:
 
@@ -278,6 +282,10 @@ Urutan migrasi yang dikenali project:
 7. `20260918010000_reconciled_reads.sql`
 8. `20261101000000_activate_on_email_confirmation.sql`
 9. `20261211000000_bank_fees.sql`
+10. `20261212000000_reconciliation.sql`
+11. `20261213000000_lifetime_pro.sql`
+12. `20261228000000_money_allocation.sql`
+13. `20261229000000_virtual_pockets.sql`
 
 Jangan mengedit lima migration asli. Jangan replay migration lama pada database
 yang sudah berisi data. Untuk database existing, jalankan
@@ -324,20 +332,18 @@ Harness membuat mock Auth schema dan roles sendiri.
 
 ## Cakupan verifikasi
 
-Catatan verifikasi lokal terakhir (2026-12-12, setelah migration bank fees):
+Catatan verifikasi lokal terakhir (2026-12-28, setelah pembagian uang dan panduan kelas aset):
 
 | Cek | Status lokal |
 | --- | --- |
 | TypeScript (`npm run typecheck`) | PASS |
-| ESLint (`npm run lint`) | PASS, beberapa React Fast Refresh warnings pre-existing |
-| Unit/state/HTTP tests | PASS |
-| SQL regression PGlite (`npm run test:db`) | PASS — 71/71 (PGlite) |
-| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 8/8 (PGlite) |
-| Unit & payments tests (`npm test`) | PASS — 32/32 |
-| Vercel production build (`npm run build`) | PASS (`.vercel/output/`, Node 22.x) |
+| ESLint (`npm run lint`) | PASS — 0 error, 16 warning React Fast Refresh lama |
+| Unit, state, dan payments (`npm test`) | PASS — 66/66 |
+| SQL regression PGlite (`npm run test:db`) | PASS — 81/81 (PGlite) |
+| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 9/9 (PGlite) |
+| Vercel production build (`npm run build`) | PASS (`.vercel/output/`) |
 | Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
-| Browser journeys | PASS |
-| Dependency audit | PASS |
+| Browser journeys (Playwright, fixture lokal) | PASS — 39/39 |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |
 | Hosted Supabase Auth/PostgREST | BELUM DILAKSANAKAN |
 

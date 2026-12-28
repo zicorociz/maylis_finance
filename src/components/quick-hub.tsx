@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ArrowRight, Plus, ReceiptText } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { Money, usePrivacy } from "@/lib/privacy";
@@ -11,6 +12,8 @@ type QuickHubProps = {
   onOpenDashboard: () => void;
   /** This month's bank fees and the yearly projection; omitted until loaded (never shown as zero). */
   feeTeaser?: { total: number; annual?: number | undefined } | undefined;
+  /** Secondary cards shown below the two main actions. */
+  children?: ReactNode;
 };
 
 // Shared Neo-Brutalism "press" behaviour for the two large, thumb-friendly buttons.
@@ -24,6 +27,7 @@ export function QuickHub({
   onAddEntry,
   onOpenDashboard,
   feeTeaser,
+  children,
 }: QuickHubProps) {
   const { t } = useLanguage();
   const { hidden } = usePrivacy();
@@ -78,6 +82,8 @@ export function QuickHub({
             <ArrowRight size={16} aria-hidden="true" />
           </span>
         </button>
+
+        {children}
 
         {showTeaser && feeTeaser && (
           <button

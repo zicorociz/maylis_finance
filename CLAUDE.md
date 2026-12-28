@@ -80,6 +80,16 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 
 ---
 
+### ✅ Langkah 5 — Pembagian Uang & Kesiapan Investasi (selesai 2026-12-28)
+
+- **Migration** `supabase/migrations/20261228000000_money_allocation.sql`: tabel `money_profiles` + `account_purposes` (RLS, tanpa grant tulis), RPC `save_money_profile`, `set_account_purpose`, `money_health_snapshot`. **Belum dijalankan di Supabase hosted.**
+- **Perhitungan murni** `src/lib/{pockets,emergency-fund,readiness,asset-guide}.ts` + `tests/*.test.ts`; rumus di `docs/FINANCIAL_CONTRACT.md`.
+- **UI**: rute `/app/money-plan`, `readiness-card.tsx` (Quick Hub + dashboard), `pocket-breakdown.tsx`, `money-profile-sheet.tsx`, `asset-guide-card.tsx` (profil risiko & horizon).
+- **Sebelum rilis publik**: review hukum panduan kelas aset (POJK 6/2026). Matikan lewat `ASSET_GUIDE_ENABLED` jika belum selesai.
+- **Belum**: banyak tujuan tabungan bernama.
+
+---
+
 ## File kritis yang sering diubah
 
 - `supabase/migrations/` — otoritas finansial

@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useId, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { parseAmount } from "@/lib/money";
 type Props = {
@@ -16,7 +17,8 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
   ref,
 ) {
   const [raw, setRaw] = useState(Number.isFinite(value) && value !== 0 ? String(value) : "");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
+  const { t } = useLanguage();
   const hintId = useId();
   useEffect(() => {
     if (Number.isFinite(value)) {
@@ -28,7 +30,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
         }
         return value === 0 ? "" : String(value);
       });
-      setError("");
+      setError(false);
     }
   }, [value, allowNegative]);
   return (
@@ -46,22 +48,22 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
           className={cn("h-12 pl-11 text-lg tabular-nums", className)}
           placeholder={placeholder}
           value={raw}
-          aria-invalid={Boolean(error)}
+          aria-invalid={error}
           aria-describedby={hintId}
           onChange={(e) => {
             const text = e.target.value;
             setRaw(text);
             if (text === "") {
-              setError("");
+              setError(false);
               onValueChange(0);
               return;
             }
             try {
               onValueChange(parseAmount(text, allowNegative));
-              setError("");
+              setError(false);
             } catch {
               onValueChange(NaN);
-              setError("Use digits and up to 2 decimals. No thousands separators.");
+              setError(true);
             }
           }}
         />
@@ -70,7 +72,7 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(function Curren
         id={hintId}
         className={cn("mt-1.5 text-xs", error ? "text-destructive" : "text-muted-foreground")}
       >
-        {error || "Example: 12500 or 12500.50 · IDR"}
+        {error ? t("currencyError") : t("currencyHint")}
       </p>
     </div>
   );
