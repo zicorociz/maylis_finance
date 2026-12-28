@@ -86,10 +86,7 @@ export function formatDayLabel(date: string): string {
 
 /** Rp1.000 expressed in minor units (sen). */
 const THOUSAND_RUPIAH = 100_000;
-/** Targets round up and suggested amounts round down, both on integer minor units. */
+/** Targets round up to whole Rp1.000, on integer minor units. */
 export function roundUpThousand(minor: number): number {
   return Math.ceil(minor / THOUSAND_RUPIAH) * THOUSAND_RUPIAH;
-}
-export function roundDownThousand(minor: number): number {
-  return Math.floor(minor / THOUSAND_RUPIAH) * THOUSAND_RUPIAH;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-/** Money allocation and readiness inputs. PGlite proves the SQL contract only; it is not
+/** Money settings and account purposes (database only; the app no longer uses them). PGlite proves the SQL contract only; it is not
  * proof of hosted Supabase or native multi-session behaviour. */
 export async function allocationTests({
   test,
@@ -113,19 +113,6 @@ export async function allocationTests({
     assert.deepEqual((await snapshot()).purposes, {});
   });
 
-  await test("MA-04 invested this month is the net principal moved into investment accounts", async () => {
-    const f = await fixture(10_000_000);
-    await tr(f, 1_000_000);
-    assert.equal(num((await snapshot()).current_month.invested), 0);
-    await purpose(f.b, "investasi");
-    let s = await snapshot();
-    assert.equal(num(s.current_month.invested), 1_000_000);
-    assert.equal(num(s.balances.investasi), 1_000_000);
-    assert.equal(num(s.current_month.outflow), 0);
-    await tr(f, 400_000, { fromAccountId: f.b, toAccountId: f.a });
-    assert.equal(num((await snapshot()).current_month.invested), 600_000);
-  });
-
   await test("MA-05 automatic admin fees are outflow but not member activity", async () => {
     const f = await fixture(10_000_000);
     await q("select public.manage_fee_schedule('create',$1,null,$2)", [
@@ -199,12 +186,7 @@ export async function allocationTests({
       manual_monthly_expense: "100",
       has_high_interest_debt: true,
     });
-    for (const payload of [
-      { custom_multiplier: 3 },
-      { manual_ef_target: "100" },
-      { risk_profile: "moderate" },
-      { horizon: "lt1" },
-    ])
+    for (const payload of [{ custom_multiplier: 3 }, { manual_ef_target: "100" }])
       await rejects(() => save(payload), /Lifetime Pro/);
     await save({ custom_multiplier: null });
     await rejects(() => purpose(a, "darurat"), /Lifetime Pro/);

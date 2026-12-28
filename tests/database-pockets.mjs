@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 /** Virtual pockets. PGlite proves the SQL contract only; it is not proof of hosted Supabase
  * or native multi-session behaviour. */
 export async function pocketTests({
@@ -220,21 +221,14 @@ export async function pocketTests({
   await test("PK-10 days left on month ends, leap years, new year and paydays", async () => {
     await fixture();
     await owner();
-    const period = async (d, payday) => {
+    // The same cases run against src/lib/pockets.ts in tests/pockets.test.ts.
+    for (const c of JSON.parse(fs.readFileSync("tests/pocket-periods.json", "utf8"))) {
       const [r] = await q(
         "select period_start::text s,period_end::text e,days_left n from private.pocket_period($1::date,$2::int)",
-        [d, payday],
+        [c.today, c.payday],
       );
-      return [r.s, r.e, r.n];
-    };
-    assert.deepEqual(await period("2026-12-28", null), ["2026-12-01", "2026-12-31", 4]);
-    assert.deepEqual(await period("2026-12-31", null), ["2026-12-01", "2026-12-31", 1]);
-    assert.deepEqual(await period("2027-01-01", null), ["2027-01-01", "2027-01-31", 31]);
-    assert.deepEqual(await period("2028-02-29", null), ["2028-02-01", "2028-02-29", 1]);
-    assert.deepEqual(await period("2026-12-28", 25), ["2026-12-25", "2027-01-24", 28]);
-    assert.deepEqual(await period("2027-01-24", 25), ["2026-12-25", "2027-01-24", 1]);
-    assert.deepEqual(await period("2027-01-25", 25), ["2027-01-25", "2027-02-24", 31]);
-    assert.deepEqual(await period("2027-03-01", 28), ["2027-02-28", "2027-03-27", 27]);
+      assert.deepEqual([r.s, r.e, r.n], [c.start, c.end, c.daysLeft], `${c.today}/${c.payday}`);
+    }
   });
 
   await test("PK-11 today's and this period's spending count monthly money only", async () => {
@@ -277,7 +271,9 @@ export async function pocketTests({
     await rejects(() => save({ payday: 25 }), /Lifetime Pro/);
     await save({ payday: null });
     await provision(u, "active", "pro");
-    for (const bad of [0, 29, 1.5, "25"]) await rejects(() => save({ payday: bad }), /payday/);
+    for (const bad of [0, 32, 1.5, "25"]) await rejects(() => save({ payday: bad }), /payday/);
+    await save({ payday: 31 });
+    assert.equal((await summary()).profile.payday, 31);
     await save({ payday: 25 });
     const s = await summary();
     assert.equal(s.profile.payday, 25);

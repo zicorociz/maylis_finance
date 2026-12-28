@@ -246,9 +246,15 @@ export async function fixture(browser: Browser, options: FixtureOptions = {}) {
           ],
           account_balance_as_of: ["p_account_id", "p_date"],
           fee_leak_report: ["p_from", "p_through", "p_account_id"],
-          money_health_snapshot: [],
+          pocket_summary: [],
+          set_pockets: [
+            "p_emergency",
+            "p_savings",
+            "p_expected_emergency",
+            "p_expected_savings",
+            "p_request_id",
+          ],
           save_money_profile: ["p_payload"],
-          set_account_purpose: ["p_account_id", "p_purpose"],
         };
         if (!(fn in allowed) || Object.keys(body ?? {}).some((k) => !allowed[fn]!.includes(k)))
           throw new Error("Unexpected RPC");
@@ -349,7 +355,10 @@ const RPC_CASTS: Record<string, string> = {
   p_statement_balance: "::numeric",
   p_expected_computed: "::numeric",
   p_note: "::text",
-  p_purpose: "::text",
+  p_emergency: "::numeric",
+  p_savings: "::numeric",
+  p_expected_emergency: "::numeric",
+  p_expected_savings: "::numeric",
 };
 
 export async function screenshot(page: Page, name: string) {

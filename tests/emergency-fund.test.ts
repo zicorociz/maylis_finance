@@ -4,6 +4,7 @@ import {
   emergencyAdequacy,
   emergencyTarget,
   multiplierFor,
+  usualMonthlyExpense,
   type EmergencySettings,
 } from "../src/lib/emergency-fund.ts";
 
@@ -59,4 +60,32 @@ test("unknown inputs give no ratio and large amounts stay exact", () => {
   const max = 99_999_999_999_999; // Rp999.999.999.999,99 in minor units
   assert.equal(emergencyAdequacy(max - 1, max).ratioBp, 9_999);
   assert.equal(emergencyAdequacy(max, max).ratioBp, 10_000);
+});
+
+test("usual spending needs full months with enough entries, else the estimate, else unknown", () => {
+  const month = (m: string, outflow: number, expenseEntries = 5) => ({
+    month: m,
+    outflow,
+    expenseEntries,
+  });
+  const months = [
+    month("2026-09-01", 4_000_000),
+    month("2026-10-01", 5_000_000.01),
+    month("2026-11-01", 9_000_000, 4),
+  ];
+  assert.deepEqual(usualMonthlyExpense({ firstEntryDate: "2026-09-01", months, estimate: 1 }), {
+    amount: 450_000_001,
+    source: "ledger",
+    months: 2,
+  });
+  assert.equal(
+    usualMonthlyExpense({ firstEntryDate: "2026-09-02", months, estimate: null }).months,
+    1,
+  );
+  assert.deepEqual(usualMonthlyExpense({ firstEntryDate: null, months, estimate: 2_000_000 }), {
+    amount: 200_000_000,
+    source: "estimate",
+    months: 0,
+  });
+  assert.equal(usualMonthlyExpense({ firstEntryDate: null, months, estimate: null }).amount, null);
 });

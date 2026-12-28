@@ -11,6 +11,33 @@ export type EmergencySettings = {
   manual_ef_target: number | null;
 };
 
+export const MIN_EXPENSE_ENTRIES = 5;
+
+/** Usual monthly spending in minor units: the average of complete months with enough entries,
+ * else the member's estimate, else unknown. Never a made-up zero. */
+export function usualMonthlyExpense(input: {
+  firstEntryDate: string | null;
+  months: { month: string; outflow: number; expenseEntries: number }[];
+  estimate: number | null;
+}): { amount: number | null; source: "ledger" | "estimate" | null; months: number } {
+  const { firstEntryDate, estimate } = input;
+  const valid = input.months.filter(
+    (m) =>
+      firstEntryDate !== null &&
+      firstEntryDate <= m.month &&
+      m.expenseEntries >= MIN_EXPENSE_ENTRIES &&
+      m.outflow > 0,
+  );
+  if (valid.length)
+    return {
+      amount: Math.ceil(valid.reduce((sum, m) => sum + toMinor(m.outflow), 0) / valid.length),
+      source: "ledger",
+      months: valid.length,
+    };
+  if (estimate) return { amount: toMinor(estimate), source: "estimate", months: 0 };
+  return { amount: null, source: null, months: 0 };
+}
+
 export type EmergencyLevel = "unknown" | "below_half" | "partial" | "full";
 
 const BY_PROFILE: Record<DependentsProfile, Multiplier> = {

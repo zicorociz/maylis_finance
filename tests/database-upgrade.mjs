@@ -246,6 +246,12 @@ await test("Pocket migration converts account purposes once, keeps balances and 
   await f.db.exec(migration(pocketFile));
   assert.deepEqual(await balances(), before);
   assert.deepEqual(await pockets(), converted);
+  for (const n of files.filter((n) => n > pocketFile)) {
+    await f.db.exec(migration(n));
+    await f.db.exec(migration(n));
+  }
+  assert.deepEqual(await balances(), before);
+  assert.deepEqual(await pockets(), converted);
   assert.equal(
     Number(await f.scalar("select count(*) from public.transactions where pocket<>'bulanan'")),
     0,

@@ -19,8 +19,8 @@ aturan yang wajib dipertahankan saat mengubah project.
 ## Ringkasan fitur
 
 - Dashboard kekayaan aktual dan perubahan per periode.
-- Pembagian uang (harian, dana darurat, tabungan, siap investasi), skor dan status kesiapan investasi.
-- Panduan kelas aset edukatif menurut profil risiko dan jangka waktu (Pro). Bukan nasihat investasi berizin OJK.
+- Empat pos virtual lintas bank: dana darurat, tabungan, pengeluaran bulanan aman, dan pengeluaran harian aman.
+- Tanggal gajian kustom untuk jatah harian (Pro).
 - Akun bank, e-wallet, tunai, dan lainnya.
 - Pemasukan, pengeluaran, bunga, biaya bank/admin, dan transfer internal.
 - Koreksi saldo bertanggal yang tidak dapat diedit atau dihapus.
@@ -131,7 +131,7 @@ docs/
 | `/app/transactions` | Ledger, pencarian, filter, dan pagination |
 | `/app/onboarding` | Onboarding member aktif |
 | `/app/settings` | Profil, bahasa/privasi, dan password |
-| `/app/money-plan` | Pembagian uang dan kesiapan investasi |
+| `/app/money-plan` | Empat pos virtual dan pengaturannya |
 | `/app/budget` | Halaman scope yang belum diimplementasikan |
 
 Protected route `/app` memerlukan:
@@ -200,7 +200,7 @@ RPC utama:
 - `manage_fee_schedule` untuk buat/ubah/nonaktifkan jadwal admin bulanan.
 - `post_due_fees` untuk posting admin bulanan yang belum tercatat (idempoten per periode).
 - `skip_fee_posting` untuk membatalkan posting bulan ini ("Bulan ini gratis").
-- `save_money_profile` dan `set_account_purpose` untuk pengaturan pembagian uang (tidak memindahkan uang).
+- `set_pockets` dan `save_money_profile` untuk pos virtual dan pengaturannya (tidak memindahkan uang).
 
 Setiap mutation member harus:
 
@@ -286,6 +286,7 @@ Urutan migrasi yang dikenali project:
 11. `20261213000000_lifetime_pro.sql`
 12. `20261228000000_money_allocation.sql`
 13. `20261229000000_virtual_pockets.sql`
+14. `20261229003000_payday_month_end.sql`
 
 Jangan mengedit lima migration asli. Jangan replay migration lama pada database
 yang sudah berisi data. Untuk database existing, jalankan
@@ -332,18 +333,18 @@ Harness membuat mock Auth schema dan roles sendiri.
 
 ## Cakupan verifikasi
 
-Catatan verifikasi lokal terakhir (2026-12-28, setelah pembagian uang dan panduan kelas aset):
+Catatan verifikasi lokal terakhir (2026-12-28, setelah pos virtual):
 
 | Cek | Status lokal |
 | --- | --- |
 | TypeScript (`npm run typecheck`) | PASS |
 | ESLint (`npm run lint`) | PASS — 0 error, 16 warning React Fast Refresh lama |
-| Unit, state, dan payments (`npm test`) | PASS — 66/66 |
-| SQL regression PGlite (`npm run test:db`) | PASS — 81/81 (PGlite) |
-| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 9/9 (PGlite) |
+| Unit, state, dan payments (`npm test`) | PASS — 53/53 |
+| SQL regression PGlite (`npm run test:db`) | PASS — 94/94 (PGlite) |
+| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 10/10 (PGlite) |
 | Vercel production build (`npm run build`) | PASS (`.vercel/output/`) |
 | Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
-| Browser journeys (Playwright, fixture lokal) | PASS — 39/39 |
+| Browser journeys (Playwright, fixture lokal) | PASS — 38/38 |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |
 | Hosted Supabase Auth/PostgREST | BELUM DILAKSANAKAN |
 

@@ -21,7 +21,7 @@ import { LedgerList } from "@/components/ledger-list";
 import { EntryDialog } from "@/components/entry-dialog";
 import { QuickHub } from "@/components/quick-hub";
 import { FeeLeakCard } from "@/components/fee-leak-card";
-import { ReadinessCard } from "@/components/readiness-card";
+import { PocketCard } from "@/components/pocket-card";
 import { AccountDialog } from "@/components/account-dialog";
 import { LoadingState, ErrorState, EmptyStateCard } from "@/components/query-state";
 import { useAuth } from "@/lib/auth";
@@ -99,7 +99,7 @@ function Overview() {
               : undefined
           }
         >
-          <ReadinessCard />
+          <PocketCard />
         </QuickHub>
         <EntryDialog open={entryOpen} onOpenChange={setEntryOpen} entry={editing} />
         <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
@@ -272,7 +272,7 @@ function Overview() {
             />
             <Metric label={t("fees")} amount={summary.data.fees} hint={t("feesHint")} />
           </section>
-          <ReadinessCard className="mb-6" />
+          <PocketCard className="mb-6" />
           <FeeLeakCard />
           <div className="dashboard-columns">
             <section className="card-surface p-5 sm:p-6">

@@ -80,13 +80,13 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 
 ---
 
-### ✅ Langkah 5 — Pembagian Uang & Kesiapan Investasi (selesai 2026-12-28)
+### 🚧 Langkah 5 — Empat Pos Virtual (berjalan, 2026-12-28)
 
-- **Migration** `supabase/migrations/20261228000000_money_allocation.sql`: tabel `money_profiles` + `account_purposes` (RLS, tanpa grant tulis), RPC `save_money_profile`, `set_account_purpose`, `money_health_snapshot`. **Belum dijalankan di Supabase hosted.**
-- **Perhitungan murni** `src/lib/{pockets,emergency-fund,readiness,asset-guide}.ts` + `tests/*.test.ts`; rumus di `docs/FINANCIAL_CONTRACT.md`.
-- **UI**: rute `/app/money-plan`, `readiness-card.tsx` (Quick Hub + dashboard), `pocket-breakdown.tsx`, `money-profile-sheet.tsx`, `asset-guide-card.tsx` (profil risiko & horizon).
-- **Sebelum rilis publik**: review hukum panduan kelas aset (POJK 6/2026). Matikan lewat `ASSET_GUIDE_ENABLED` jika belum selesai.
-- **Belum**: banyak tujuan tabungan bernama.
+- **Migration** `20261229000000_virtual_pockets.sql` (jurnal `pocket_moves`, `transactions.pocket`, RPC `set_pockets` dan `pocket_summary`) dan `20261229003000_payday_month_end.sql` (tanggal gajian 1–31).
+- **Perhitungan murni** `src/lib/{pockets,emergency-fund}.ts`; rumus di `docs/FINANCIAL_CONTRACT.md`.
+- **UI**: `/app/money-plan`, `pocket-card.tsx`, `pocket-breakdown.tsx`, `pocket-setup-dialog.tsx`, `money-profile-sheet.tsx`.
+- **Free**: 4 pos, simulasi, sumber pos. **Pro**: tanggal gajian, pengali, dan target dana darurat kustom.
+- **Berikutnya**: tema terang/gelap dan biru langit, layar simulasi beli barang, pilihan sumber pos di `entry-dialog.tsx`, lalu migrasi pembersihan kolom lama setelah frontend baru aktif.
 
 ---
 

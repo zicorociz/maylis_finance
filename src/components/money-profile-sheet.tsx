@@ -5,86 +5,79 @@ import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { CurrencyInput } from "./currency-input";
 import { UpgradeCard } from "./upgrade-card";
-import { friendlyError, useRefreshMoney, type AccountBalance } from "@/lib/finance";
-import { useLanguage, type TranslationKey } from "@/lib/i18n";
-import { saveMoneyProfile, setAccountPurpose } from "@/lib/money-health";
-import type { DependentsProfile, MoneyProfile, MoneySnapshot, Purpose } from "@/lib/readiness";
-
-const PURPOSES: [Purpose, TranslationKey][] = [
-  ["operasional", "purposeOperational"],
-  ["darurat", "purposeEmergency"],
-  ["tabungan", "purposeGoals"],
-  ["investasi", "purposeInvestment"],
-];
+import type { DependentsProfile } from "@/lib/emergency-fund";
+import {
+  friendlyError,
+  saveMoneyProfile,
+  useRefreshMoney,
+  type MoneyProfile,
+  type PocketSummary,
+} from "@/lib/finance";
+import { useLanguage } from "@/lib/i18n";
+import { formatDateID } from "@/lib/money";
+import { spendingPeriod } from "@/lib/pockets";
 
 type Form = {
   dependents: DependentsProfile | "";
-  debt: "" | "yes" | "no";
   estimate: number;
+  payday: string;
   multiplier: string;
   target: number;
-  purposes: Record<string, Purpose | "">;
 };
 
-function initialForm(snapshot: MoneySnapshot, accounts: AccountBalance[]): Form {
-  const p = snapshot.profile;
+function initialForm(p: PocketSummary["profile"]): Form {
   return {
     dependents: p?.dependents_profile ?? "",
-    debt: p?.has_high_interest_debt == null ? "" : p.has_high_interest_debt ? "yes" : "no",
     estimate: p?.manual_monthly_expense ?? 0,
+    payday: p?.payday ? String(p.payday) : "",
     multiplier: p?.custom_multiplier ? String(p.custom_multiplier) : "",
     target: p?.manual_ef_target ?? 0,
-    purposes: Object.fromEntries(
-      accounts.map((a) => [a.account_id, snapshot.purposes[a.account_id] ?? ""]),
-    ),
   };
 }
 
-/** Settings for the readiness check. Only changed values are sent; nothing here moves money. */
+/** Pocket settings. Only changed values are sent; nothing here moves money. */
 export function MoneyProfileSheet({
-  snapshot,
-  accounts,
+  summary,
   pro,
   open,
   onOpenChange,
 }: {
-  snapshot: MoneySnapshot;
-  accounts: AccountBalance[];
+  summary: PocketSummary;
   pro: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useLanguage();
   const refresh = useRefreshMoney();
-  const [form, setForm] = useState<Form>(() => initialForm(snapshot, accounts));
+  const [form, setForm] = useState<Form>(() => initialForm(summary.profile));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Reset only when the dialog opens, so a background refetch cannot discard what was typed.
   useEffect(() => {
     if (!open) return;
-    setForm(initialForm(snapshot, accounts));
+    setForm(initialForm(summary.profile));
     setError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+  const period = spendingPeriod(summary.asOf, form.payday ? Number(form.payday) : null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
     setError("");
     if (!Number.isFinite(form.estimate) || !Number.isFinite(form.target)) {
-      setError(t("profileErrAmount"));
+      setError(t("pocketFormInvalid"));
       return;
     }
-    const before = initialForm(snapshot, accounts);
+    const before = initialForm(summary.profile);
     const patch: Partial<MoneyProfile> = {};
     if (form.dependents !== before.dependents) patch.dependents_profile = form.dependents || null;
-    if (form.debt !== before.debt)
-      patch.has_high_interest_debt = form.debt ? form.debt === "yes" : null;
     if (form.estimate !== before.estimate) patch.manual_monthly_expense = form.estimate || null;
+    if (form.payday !== before.payday) patch.payday = form.payday ? Number(form.payday) : null;
     if (form.multiplier !== before.multiplier)
       patch.custom_multiplier = form.multiplier
         ? (Number(form.multiplier) as MoneyProfile["custom_multiplier"])
@@ -93,16 +86,12 @@ export function MoneyProfileSheet({
     setSaving(true);
     try {
       if (Object.keys(patch).length) await saveMoneyProfile(patch);
-      for (const [accountId, purpose] of Object.entries(form.purposes))
-        if (purpose !== before.purposes[accountId])
-          await setAccountPurpose(accountId, purpose || null);
-      await refresh();
-      toast.success(t("profileSaved"));
+      const synced = await refresh();
+      if (synced) toast.success(t("profileSaved"));
+      else toast.warning(t("entrySavedStale"));
       onOpenChange(false);
     } catch (e) {
       setError(friendlyError(e, t("profileErrSave")));
-      // Some changes may already be saved; show the server's state behind the dialog.
-      await refresh();
     } finally {
       setSaving(false);
     }
@@ -137,19 +126,6 @@ export function MoneyProfileSheet({
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="plan-debt">{t("profileDebt")}</Label>
-            <select
-              id="plan-debt"
-              className="native-select"
-              value={form.debt}
-              onChange={(e) => set("debt", e.target.value as Form["debt"])}
-            >
-              <option value="">{t("profileDebtUnset")}</option>
-              <option value="no">{t("profileDebtNo")}</option>
-              <option value="yes">{t("profileDebtYes")}</option>
-            </select>
-          </div>
-          <div className="space-y-2">
             <Label htmlFor="plan-estimate">{t("profileEstimate")}</Label>
             <CurrencyInput
               id="plan-estimate"
@@ -158,9 +134,34 @@ export function MoneyProfileSheet({
             />
             <p className="text-xs text-muted-foreground">{t("profileEstimateHint")}</p>
           </div>
-
           {pro ? (
             <>
+              <div className="space-y-2">
+                <Label htmlFor="plan-payday">{t("profilePayday")}</Label>
+                <select
+                  id="plan-payday"
+                  className="native-select"
+                  value={form.payday}
+                  onChange={(e) => set("payday", e.target.value)}
+                >
+                  <option value="">{t("profilePaydayCalendar")}</option>
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {t("profilePaydayDay", { n })}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs font-semibold" data-testid="payday-preview">
+                  {t("profilePaydayPreview", {
+                    from: formatDateID(period.start),
+                    to: formatDateID(period.end),
+                    n: period.daysLeft,
+                  })}
+                </p>
+                {Number(form.payday) > 28 && (
+                  <p className="text-xs text-muted-foreground">{t("profilePaydayShort")}</p>
+                )}
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="plan-multiplier">{t("profileMultiplier")}</Label>
                 <select
@@ -186,41 +187,10 @@ export function MoneyProfileSheet({
                 />
                 <p className="text-xs text-muted-foreground">{t("profileTargetHint")}</p>
               </div>
-              <fieldset className="space-y-3">
-                <legend className="text-sm font-extrabold">{t("profilePurposes")}</legend>
-                <p className="text-xs text-muted-foreground">{t("profilePurposesHint")}</p>
-                {accounts.map((a) => (
-                  <div key={a.account_id} className="space-y-1">
-                    <Label htmlFor={`purpose-${a.account_id}`} className="break-words">
-                      {a.name}
-                      {a.is_active ? "" : ` (${t("profileArchived")})`}
-                    </Label>
-                    <select
-                      id={`purpose-${a.account_id}`}
-                      className="native-select"
-                      value={form.purposes[a.account_id] ?? ""}
-                      onChange={(e) =>
-                        set("purposes", {
-                          ...form.purposes,
-                          [a.account_id]: e.target.value as Purpose | "",
-                        })
-                      }
-                    >
-                      <option value="">{t("purposeAuto")}</option>
-                      {PURPOSES.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {t(label)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </fieldset>
             </>
           ) : (
             <UpgradeCard reason={t("profileProReason")} compact />
           )}
-
           <div className="sticky bottom-0 -mx-6 flex gap-2 border-t-2 border-black bg-white px-6 py-3">
             <Button
               type="button"
