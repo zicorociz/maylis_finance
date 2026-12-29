@@ -184,8 +184,9 @@ await test("Allocation migration leaves upgraded balances alone and can be run a
   assert.deepEqual(await balances(), before);
   await f.db.exec(migration(mine));
   assert.deepEqual(await balances(), before);
-  for (const n of files.filter((n) => n > mine)) await f.db.exec(migration(n));
   assert.equal(Number(await f.scalar("select count(*) from public.account_purposes")), 0);
+  for (const n of files.filter((n) => n > mine)) await f.db.exec(migration(n));
+  assert.deepEqual(await balances(), before);
   assert.equal(Number(await f.scalar("select count(*) from public.money_profiles")), 0);
   await f.db.exec("BEGIN;SET LOCAL ROLE service_role");
   await f.db.query("select public.provision_access($1,'active','reviewed-member')", [f.u]);
@@ -196,10 +197,10 @@ await test("Allocation migration leaves upgraded balances alone and can be run a
   );
   assert.equal(Number(summary.reconciliation_gap), 0);
   assert.equal(Number(summary.total_money), 80);
-  const snapshot = await f.scalar("select public.money_health_snapshot()");
-  assert.equal(Number(snapshot.total_money), 80);
-  assert.equal(Number(snapshot.balances.auto), 80);
-  assert.equal(snapshot.first_entry_date, "2026-02-01");
+  const pockets = await f.scalar("select public.pocket_summary()");
+  assert.equal(Number(pockets.total_money), 80);
+  assert.equal(pockets.configured, false);
+  assert.equal(pockets.first_entry_date, "2026-02-01");
   await f.db.exec("COMMIT");
 });
 await test("Pocket migration converts account purposes once, keeps balances and the old app's calls", async (f) => {
@@ -246,7 +247,8 @@ await test("Pocket migration converts account purposes once, keeps balances and 
   await f.db.exec(migration(pocketFile));
   assert.deepEqual(await balances(), before);
   assert.deepEqual(await pockets(), converted);
-  for (const n of files.filter((n) => n > pocketFile)) {
+  const cleanup = files.find((n) => n.endsWith("_remove_legacy_money_fields.sql"));
+  for (const n of files.filter((n) => n > pocketFile && n < cleanup)) {
     await f.db.exec(migration(n));
     await f.db.exec(migration(n));
   }
@@ -270,7 +272,58 @@ await test("Pocket migration converts account purposes once, keeps balances and 
   // The app deployed before this migration still works until it is replaced.
   assert.equal(Number((await f.scalar("select public.money_health_snapshot()")).total_money), 160);
   await f.db.query("select public.set_account_purpose($1,null)", [invest]);
+  await f.db.query("select public.save_money_profile($1)", [
+    JSON.stringify({ dependents_profile: "single", has_high_interest_debt: true }),
+  ]);
   await f.db.exec("COMMIT");
+
+  // The final clean-up, once the new app is live: twice, with nothing else changing.
+  for (let run = 0; run < 2; run++) {
+    await f.db.exec(migration(cleanup));
+    assert.deepEqual(await balances(), before);
+    assert.deepEqual(await pockets(), converted);
+  }
+  assert.equal(await f.scalar("select to_regclass('public.account_purposes')::text"), null);
+  assert.deepEqual(
+    (
+      await f.db.query(
+        "select column_name from information_schema.columns where table_schema='public' and table_name='money_profiles' and column_name in ('risk_profile','horizon','has_high_interest_debt')",
+      )
+    ).rows,
+    [],
+  );
+  await f.db.exec("BEGIN;SET LOCAL ROLE authenticated");
+  await f.db.query("select set_config('request.jwt.claim.sub',$1,true)", [f.u]);
+  const after = await f.scalar("select public.pocket_summary()");
+  assert.deepEqual(
+    [Number(after.emergency), Number(after.savings), after.profile.dependents_profile],
+    [80, 80, "single"],
+  );
+  const gap = await f.scalar("select public.dashboard_summary('2026-01-01',public.book_today())");
+  assert.equal(Number(gap.reconciliation_gap), 0);
+  await f.db.exec("COMMIT");
+  // Repeating the pocket migration by mistake fails as a whole and changes nothing.
+  await assert.rejects(() => f.db.exec(migration(pocketFile)));
+  await f.db.exec("ROLLBACK");
+  assert.deepEqual(await pockets(), converted);
+});
+await test("Clean-up keeps account purposes set late, and refuses to run out of order", async (f) => {
+  const cleanup = files.find((n) => n.endsWith("_remove_legacy_money_fields.sql"));
+  const payday = files.find((n) => n.endsWith("_payday_month_end.sql"));
+  for (const n of files.slice(5).filter((n) => n < payday)) await f.db.exec(migration(n));
+  await f.db.query(
+    "insert into public.account_purposes(user_id,account_id,purpose) values($1,$2,'investasi')",
+    [f.u, f.a],
+  );
+  await assert.rejects(() => f.db.exec(migration(cleanup)), /payday_month_end first/);
+  await f.db.exec("ROLLBACK");
+  assert.equal(Number(await f.scalar("select count(*) from public.account_purposes")), 1);
+  await f.db.exec(migration(payday));
+  await f.db.exec(migration(cleanup));
+  assert.deepEqual(
+    (await f.db.query("select pocket,amount::float8 amount,source from public.pocket_moves")).rows,
+    [{ pocket: "tabungan", amount: 100, source: "conversion" }],
+  );
 });
 await test("Cross-user legacy account references stop upgrade without deleting evidence", async (f) => {
   await f.db.query(

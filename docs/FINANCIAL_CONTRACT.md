@@ -101,4 +101,4 @@ Emergency fund (`darurat`) and savings (`tabungan`) are labels over the combined
 - **Clients that send no `pocket`** create `bulanan` entries and keep the stored pocket on edit.
 - **Code:** `src/lib/pockets.ts` derives the figures, the purchase simulation (which records nothing) and the period; `emergency-fund.ts` derives the target (usual monthly spending × 3, 6, 9 or 12, or a manual amount; custom multiplier and manual target are Pro). Usual spending is the average of complete months with at least 5 expenses, else the member's estimate, else unknown.
 - **Period parity:** `private.pocket_period` decides the real period; `spendingPeriod` mirrors it for previews. Both run the cases in `tests/pocket-periods.json`.
-- **Unused legacy fields:** some columns and functions from migration `20261228000000` are no longer called by the app and are removed by a later migration, after this version is live.
+- **Removed:** migration `20261229010000` dropped the unused settings, `account_purposes` and the functions from `20261228000000` that the app no longer calls.

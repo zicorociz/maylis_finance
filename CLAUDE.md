@@ -87,7 +87,7 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 - **Beranda** `/app`: `home-hero`, `info-banner`, `quick-actions`, `pocket-summary-card`. Dashboard lama ada di `/app/report`.
 - **Pos** `/app/money-plan`: `pocket-breakdown`, `pocket-setup-dialog`, `purchase-simulator`, `payday-card` (Pro), `money-profile-sheet`. Sumber pos di form pengeluaran: `pocket-source.tsx`.
 - **Free**: 4 pos, simulasi, sumber pos. **Pro**: tanggal gajian, pengali, dan target dana darurat kustom.
-- **Sesudah frontend ini aktif di production**: jalankan migrasi pembersihan kolom lama (paket terpisah).
+- **Paling akhir**: `20261229010000_remove_legacy_money_fields.sql`, hanya setelah frontend ini aktif di production. Sesudahnya jangan ulangi dua migrasi di atas.
 
 ---
 

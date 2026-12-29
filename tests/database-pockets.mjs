@@ -303,4 +303,70 @@ export async function pocketTests({
       /access is not active/,
     );
   });
+
+  await test("PK-15 settings are partial, validated and audited; removed ones are gone", async () => {
+    const f = await fixture();
+    const save = (payload) => q("select public.save_money_profile($1)", [JSON.stringify(payload)]);
+    await save({ dependents_profile: "family", manual_monthly_expense: "4500000.50" });
+    await save({ dependents_profile: "family" });
+    await save({ manual_monthly_expense: null, custom_multiplier: 12, manual_ef_target: "100" });
+    const p = (await summary()).profile;
+    assert.deepEqual(
+      [
+        p.dependents_profile,
+        p.manual_monthly_expense,
+        p.custom_multiplier,
+        num(p.manual_ef_target),
+      ],
+      ["family", null, 12, 100],
+    );
+    for (const bad of [
+      { unknown: 1 },
+      { risk_profile: "moderate" },
+      { horizon: "lt1" },
+      { has_high_interest_debt: true },
+      { manual_monthly_expense: "-1" },
+      { manual_monthly_expense: "0" },
+      { manual_monthly_expense: "1.005" },
+      { manual_monthly_expense: "NaN" },
+      { manual_monthly_expense: 100 },
+      { custom_multiplier: 5 },
+      { dependents_profile: "rich" },
+      [],
+    ])
+      await rejects(() => save(bad), /MAYLIS:/);
+    await rejects(() => q("update public.money_profiles set custom_multiplier=3"), /permission/);
+    await owner();
+    assert.equal(
+      num(
+        await scalar(
+          "select count(*) from private.financial_events where user_id=$1 and operation='save_money_profile'",
+          [f.u],
+        ),
+      ),
+      2,
+    );
+    assert.equal(
+      await scalar(
+        "select has_function_privilege('anon','public.save_money_profile(jsonb)','EXECUTE')",
+      ),
+      false,
+    );
+    for (const name of ["public.account_purposes"])
+      assert.equal(await scalar("select to_regclass($1)::text", [name]), null);
+    for (const fn of ["public.money_health_snapshot()", "public.set_account_purpose(uuid,text)"])
+      assert.equal(await scalar("select to_regprocedure($1)::text", [fn]), null);
+  });
+
+  await test("PK-16 Free keeps the basic settings; multiplier and target are Pro on the server", async () => {
+    const f = await fixture();
+    await owner();
+    await q("update public.profiles set plan='free' where user_id=$1", [f.u]);
+    await role(f.u);
+    const save = (payload) => q("select public.save_money_profile($1)", [JSON.stringify(payload)]);
+    await save({ dependents_profile: "single", manual_monthly_expense: "100" });
+    for (const payload of [{ custom_multiplier: 3 }, { manual_ef_target: "100" }])
+      await rejects(() => save(payload), /Lifetime Pro/);
+    await save({ custom_multiplier: null, manual_ef_target: null });
+  });
 }

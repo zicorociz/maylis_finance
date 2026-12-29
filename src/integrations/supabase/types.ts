@@ -45,27 +45,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      account_purposes: {
-        Row: {
-          user_id: string;
-          account_id: string;
-          purpose: string;
-          updated_at: string;
-        };
-        Insert: {
-          user_id: string;
-          account_id: string;
-          purpose: string;
-          updated_at?: string;
-        };
-        Update: {
-          user_id?: string;
-          account_id?: string;
-          purpose?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
       account_reconciliations: {
         Row: {
           id: string;
@@ -296,11 +275,8 @@ export type Database = {
           user_id: string;
           dependents_profile: string | null;
           manual_monthly_expense: number | null;
-          has_high_interest_debt: boolean | null;
           custom_multiplier: string | null;
           manual_ef_target: number | null;
-          risk_profile: string | null;
-          horizon: string | null;
           updated_at: string;
           pockets_set_at: string | null;
           payday: string | null;
@@ -309,11 +285,8 @@ export type Database = {
           user_id: string;
           dependents_profile?: string | null;
           manual_monthly_expense?: number | null;
-          has_high_interest_debt?: boolean | null;
           custom_multiplier?: string | null;
           manual_ef_target?: number | null;
-          risk_profile?: string | null;
-          horizon?: string | null;
           updated_at?: string;
           pockets_set_at?: string | null;
           payday?: string | null;
@@ -322,11 +295,8 @@ export type Database = {
           user_id?: string;
           dependents_profile?: string | null;
           manual_monthly_expense?: number | null;
-          has_high_interest_debt?: boolean | null;
           custom_multiplier?: string | null;
           manual_ef_target?: number | null;
-          risk_profile?: string | null;
-          horizon?: string | null;
           updated_at?: string;
           pockets_set_at?: string | null;
           payday?: string | null;
@@ -647,7 +617,6 @@ export type Database = {
         Args: { p_from: string; p_through: string; p_account_id?: string };
         Returns: Json;
       };
-      money_health_snapshot: { Args: Record<string, never>; Returns: Json };
       pocket_summary: { Args: Record<string, never>; Returns: Json };
       set_pockets: {
         Args: {
@@ -660,10 +629,6 @@ export type Database = {
         Returns: string;
       };
       save_money_profile: { Args: { p_payload: Json }; Returns: undefined };
-      set_account_purpose: {
-        Args: { p_account_id: string; p_purpose: string };
-        Returns: undefined;
-      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
