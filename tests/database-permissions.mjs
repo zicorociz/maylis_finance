@@ -29,7 +29,6 @@ export async function permissionTests({
         "fee_postings",
         "account_reconciliations",
         "money_profiles",
-        "account_purposes",
         "pocket_moves",
       ])
         for (const op of ["INSERT", "UPDATE", "DELETE", "TRUNCATE"])

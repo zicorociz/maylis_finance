@@ -290,6 +290,7 @@ Urutan migrasi yang dikenali project:
 12. `20261228000000_money_allocation.sql`
 13. `20261229000000_virtual_pockets.sql`
 14. `20261229003000_payday_month_end.sql`
+15. `20261229010000_remove_legacy_money_fields.sql` (hanya setelah frontend baru aktif di production)
 
 Jangan mengedit lima migration asli. Jangan replay migration lama pada database
 yang sudah berisi data. Untuk database existing, jalankan
@@ -343,8 +344,8 @@ Catatan verifikasi lokal terakhir (2026-12-28, setelah pos virtual dan redesign)
 | TypeScript (`npm run typecheck`) | PASS |
 | ESLint (`npm run lint`) | PASS — 0 error, 16 warning React Fast Refresh lama |
 | Unit, state, dan payments (`npm test`) | PASS — 58/58 |
-| SQL regression PGlite (`npm run test:db`) | PASS — 94/94 (PGlite) |
-| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 10/10 (PGlite) |
+| SQL regression PGlite (`npm run test:db`) | PASS — 87/87 (PGlite) |
+| Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 11/11 (PGlite) |
 | Vercel production build (`npm run build`) | PASS (`.vercel/output/`) |
 | Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
 | Browser journeys (Playwright, fixture lokal) | PASS — 42/42 |
