@@ -59,7 +59,7 @@ function ForgotPasswordPage() {
       title={t("forgotTitle")}
       description={t("forgotDesc")}
       footer={
-        <Link to="/login" className="font-bold text-foreground hover:underline">
+        <Link to="/login" className="link-line font-bold text-foreground">
           {t("backToLogin")}
         </Link>
       }
@@ -81,7 +81,7 @@ function ForgotPasswordPage() {
             placeholder={t("authEmailPlaceholder")}
           />
         </div>
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" className="w-full" loading={submitting} disabled={submitting}>
           {submitting ? t("forgotSending") : t("forgotSubmit")}
         </Button>
       </form>

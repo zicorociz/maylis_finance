@@ -42,7 +42,7 @@ export function InfoBanner({ summary, free }: { summary: PocketSummary; free: bo
       to={banner.to}
       data-testid="home-banner"
       className={cn(
-        "flex items-center gap-3 rounded-2xl border border-border px-4 py-3",
+        "lift flex items-center gap-3 rounded-2xl border border-border px-4 py-3",
         warn ? "bg-warning text-warning-foreground" : "bg-card shadow-soft",
       )}
     >

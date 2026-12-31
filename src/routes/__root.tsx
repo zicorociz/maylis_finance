@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
@@ -14,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
 import { LanguageProvider, useLanguage } from "../lib/i18n";
 import { Toaster } from "../components/ui/sonner";
+import { startScrollReveal } from "../lib/motion";
 import { THEME_SCRIPT } from "../lib/theme";
 import { supabase } from "@/integrations/supabase/client";
 import { registerServiceWorker } from "../lib/pwa";
@@ -46,7 +48,7 @@ function NotFoundComponent() {
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-xl border border-border bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-card transition-all "
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground press shadow-card"
           >
             {t("goHome")}
           </Link>
@@ -77,13 +79,13 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-xl border border-border bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-card transition-all "
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground press shadow-card"
           >
             {t("tryAgain")}
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center px-2 py-3 text-sm font-bold text-foreground hover:underline"
+            className="inline-flex items-center justify-center px-2 py-3 text-sm font-bold text-foreground"
           >
             {t("goHome")}
           </a>
@@ -142,15 +144,23 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Appears only when a page takes a moment to open. */
+function RouteProgress() {
+  const pending = useRouterState({ select: (s) => s.status === "pending" });
+  return pending ? <div className="route-progress" aria-hidden="true" /> : null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => registerServiceWorker(), []);
+  useEffect(() => startScrollReveal(), []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <AuthProvider>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <RouteProgress />
           <Outlet />
           <Toaster position="top-center" richColors />
         </AuthProvider>

@@ -58,7 +58,7 @@ function LoginPage() {
       footer={
         <>
           {t("loginNoAccount")}{" "}
-          <Link to="/register" className="font-bold text-foreground hover:underline">
+          <Link to="/register" className="link-line font-bold text-foreground">
             {t("loginCreate")}
           </Link>
         </>
@@ -103,7 +103,12 @@ function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        <Button type="submit" className="w-full" disabled={submitting || loading}>
+        <Button
+          type="submit"
+          className="w-full"
+          loading={submitting}
+          disabled={submitting || loading}
+        >
           {submitting ? t("loginSubmitting") : t("loginSubmit")}
         </Button>
       </form>

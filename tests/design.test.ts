@@ -51,6 +51,9 @@ for (const [name, selector] of [
         ["success", bg],
       ]),
       ["foreground", "tint"],
+      // Text also sits on the slowly moving light behind the page.
+      ["muted-foreground", "ambient"],
+      ["brand", "ambient"],
       ["warning-foreground", "warning"],
       ["primary-foreground", "primary"],
       ["primary-foreground", "primary-hover"],
@@ -59,7 +62,7 @@ for (const [name, selector] of [
       ["destructive-foreground", "destructive"],
     ];
     for (const [text, bg] of pairs) {
-      const ratio = contrast(solid(text), solid(bg));
+      const ratio = contrast(solid(text), solid(bg, bg === "ambient" ? "background" : "card"));
       assert.ok(ratio >= 4.5, `${text} on ${bg} is ${ratio.toFixed(2)}`);
     }
     assert.equal(map.get("background"), THEME_COLOR[name]);

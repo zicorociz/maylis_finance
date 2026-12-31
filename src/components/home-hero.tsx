@@ -72,7 +72,7 @@ export function HomeHero({
       <div className="mt-5 grid grid-cols-2 gap-3">
         <button
           type="button"
-          className="hero-action"
+          className="hero-action press"
           onClick={onIncome}
           data-testid="hub-add-income"
         >
@@ -81,7 +81,7 @@ export function HomeHero({
         </button>
         <button
           type="button"
-          className="hero-action"
+          className="hero-action press"
           onClick={onExpense}
           data-testid="hub-add-expense"
         >

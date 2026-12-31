@@ -195,7 +195,7 @@ function History() {
           }}
         />
       ) : accounts.isPending || categories.isPending || ledger.isPending ? (
-        <LoadingState />
+        <LoadingState variant="list" />
       ) : (
         <>
           <p className="mb-3 text-xs text-muted-foreground">
@@ -222,6 +222,7 @@ function History() {
             <Button
               className="mx-auto mt-6 flex"
               variant="outline"
+              loading={ledger.isFetchingNextPage}
               disabled={ledger.isFetchingNextPage}
               onClick={() => void ledger.fetchNextPage()}
             >

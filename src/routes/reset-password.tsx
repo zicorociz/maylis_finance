@@ -102,7 +102,12 @@ function ResetPasswordPage() {
             onChange={(e) => setConfirm(e.target.value)}
           />
         </div>
-        <Button type="submit" className="w-full" disabled={submitting || loading}>
+        <Button
+          type="submit"
+          className="w-full"
+          loading={submitting}
+          disabled={submitting || loading}
+        >
           {submitting ? t("resetUpdating") : t("resetSubmit")}
         </Button>
       </form>

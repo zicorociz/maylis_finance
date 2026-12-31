@@ -348,7 +348,7 @@ Catatan verifikasi lokal terakhir (2026-12-28, setelah pos virtual dan redesign)
 | Populated original-schema upgrade (`npm run test:upgrade`) | PASS — 11/11 (PGlite) |
 | Vercel production build (`npm run build`) | PASS (`.vercel/output/`) |
 | Dependency audit (`bun audit --prod`) | PASS — 0 vulnerabilities |
-| Browser journeys (Playwright, fixture lokal) | PASS — 42/42 |
+| Browser journeys (Playwright, fixture lokal) | PASS — 44/44 |
 | Native two-connection PostgreSQL | BELUM DILAKSANAKAN |
 | Hosted Supabase Auth/PostgREST | BELUM DILAKSANAKAN |
 

@@ -98,6 +98,9 @@ Semua item di bawah sudah diimplementasikan dan lulus tes lokal:
 - #38BDF8 hanya cahaya dekoratif atau aksen di mode hitam, jangan jadi latar teks putih.
 - Sudut `rounded-2xl`/`rounded-3xl`, border 1px, bayangan lembut (`shadow-soft`, `shadow-card`). Border hitam tebal dan bayangan keras dilarang.
 - Tema diatur `src/lib/theme.ts` (kunci `maylis_theme`, skrip anti-FOUC di `__root.tsx`).
+- Gerak: semua animasi ada di `src/motion.css` + `src/lib/motion.ts`, tanpa library tambahan. Umpan balik 200–250ms, masuk halaman 400ms, scroll reveal 600ms. Hanya transform, translate, scale, rotate, dan opacity yang bergerak.
+- Kartu (`.card-surface` dkk.) otomatis muncul saat di-scroll. Pakai `lift` untuk kartu yang terangkat saat hover, `press` untuk elemen yang ditekan, `skeleton` untuk loading, `bar-grow` untuk bar, dan prop `loading` di `Button`.
+- `prefers-reduced-motion` mematikan semua animasi. Jangan animasikan angka uang dengan hitungan naik, karena angka di tengah jalan salah.
 - Mobile-first 360–430px, target sentuh minimal 44px, setiap teks punya ID dan EN.
 - `tests/design.test.ts` menjaga kontras WCAG AA dan larangan gaya lama.
 

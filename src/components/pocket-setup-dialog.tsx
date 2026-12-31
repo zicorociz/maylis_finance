@@ -131,6 +131,7 @@ export function PocketSetupDialog({
             <Button
               type="submit"
               className="h-12 min-w-0 flex-1 px-3"
+              loading={saving}
               disabled={saving || !valid || excess > 0}
             >
               {saving ? t("profileSaving") : t("profileSave")}

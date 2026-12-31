@@ -18,7 +18,13 @@ function apply(theme: Theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
   listeners.forEach((notify) => notify());
 }
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 export function setTheme(theme: Theme) {
+  // Cross-fade a change the member makes; the first paint and other tabs switch at once.
+  const root = document.documentElement;
+  root.classList.add("theme-fade");
+  clearTimeout(fadeTimer);
+  fadeTimer = setTimeout(() => root.classList.remove("theme-fade"), 350);
   try {
     localStorage.setItem(THEME_KEY, theme);
   } catch {

@@ -564,7 +564,7 @@ test("Black Mode is saved, survives a reload without a white flash and follows o
     await f.page.goto("/app");
     expect(await background()).toBe("rgb(248, 250, 252)");
     await f.page.getByRole("button", { name: "Switch to Black Mode" }).click();
-    expect(await background()).toBe("rgb(9, 9, 11)");
+    await expect.poll(background).toBe("rgb(9, 9, 11)");
     expect(await color()).toBe("#09090b");
 
     // Record the theme at the moment <body> first exists, before the app's own code has run.
@@ -1117,3 +1117,95 @@ for (const theme of ["light", "dark"] as const)
       await f.close();
     }
   });
+
+test("Motion: cards appear on scroll, the menu pill follows, feedback shows, nothing jumps", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.setViewportSize({ width: 390, height: 844 });
+    await f.page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        })[])
+          if (!e.hadRecentInput) w.shift += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const shift = () => f.page.evaluate(() => (window as unknown as { shift: number }).shift);
+    const waiting = f.page.locator('[data-reveal="wait"]');
+
+    await f.page.goto("/app/report");
+    await expect(f.page.getByTestId("total-wealth")).toBeVisible();
+    await expect.poll(() => waiting.count()).toBeGreaterThan(0);
+    // Scrolling through the page reveals everything; nothing stays hidden.
+    const height = await f.page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y <= height; y += 400) {
+      await f.page.evaluate((top) => window.scrollTo(0, top), y);
+      await f.page.waitForTimeout(60);
+    }
+    await expect(waiting).toHaveCount(0);
+    await expect(f.page.locator('[data-reveal="in"]')).toHaveCount(0);
+    expect(await shift()).toBeLessThan(0.1);
+
+    // A new page opens at the top at once, and the pill slides to its item.
+    const pill = f.page.locator(".mobile-nav .nav-pill");
+    const left = async () => (await pill.boundingBox())!.x;
+    const before = await left();
+    await f.page
+      .getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("link", { name: "Pockets" })
+      .click();
+    await expect(f.page.getByTestId("pocket-section")).toBeVisible();
+    expect(await f.page.evaluate(() => window.scrollY)).toBe(0);
+    await expect.poll(left).toBeGreaterThan(before + 250);
+
+    await f.page.goto("/app");
+    await expect(f.page.getByRole("heading", { name: "Recent transactions" })).toBeVisible();
+    await expect(f.page.locator(".row-added")).toHaveCount(0);
+    await f.page.waitForTimeout(800);
+    expect(await shift()).toBeLessThan(0.1);
+    // A recorded entry is pointed out in the list.
+    await f.page.getByTestId("hub-add-expense").click();
+    const dialog = f.page.getByRole("dialog");
+    await dialog.locator("#entry-amount").fill("12000");
+    await dialog.locator("#entry-category").click();
+    await f.page.getByRole("option", { name: "Shopping", exact: true }).click();
+    await dialog.getByRole("button", { name: "Save expense" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(f.page.locator(".row-added")).toHaveCount(1);
+    await expect(f.page.getByTestId("hub-total-money").locator(".value-changed")).toHaveText(
+      "Rp12.138.000",
+    );
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Motion: reduced motion shows everything at once and runs no animation", async ({
+  browser,
+}) => {
+  const f = await fixture(browser);
+  try {
+    await f.page.emulateMedia({ reducedMotion: "reduce" });
+    for (const path of ["/app", "/app/report", "/app/money-plan"]) {
+      await f.page.goto(path);
+      await expect(f.page.locator("main h1").first()).toBeVisible();
+      await expect(f.page.locator("main [role=status]")).toHaveCount(0);
+      await expect(f.page.locator("[data-reveal]")).toHaveCount(0);
+      expect(
+        await f.page.evaluate(
+          () => document.getAnimations().filter((a) => a instanceof CSSAnimation).length,
+        ),
+        path,
+      ).toBe(0);
+    }
+    expect(f.pageErrors).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});

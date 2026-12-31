@@ -66,7 +66,9 @@ function Home() {
         onExpense={() => add("expense")}
       />
       <div className="mt-5 space-y-6">
-        {accounts.data?.length === 0 ? (
+        {accounts.isPending || pockets.isPending ? (
+          <HomeSkeleton />
+        ) : accounts.data?.length === 0 ? (
           <EmptyStateCard
             title={t("emptyAccountsTitle")}
             description={t("emptyAccountsDesc")}
@@ -119,7 +121,7 @@ function Home() {
                   }}
                 />
               ) : ledger.isPending || categories.isPending || accounts.isPending ? (
-                <LoadingState />
+                <LoadingState variant="list" />
               ) : (
                 <LedgerList
                   entries={ledger.data}
@@ -167,6 +169,27 @@ function Home() {
         preset={editing ? undefined : preset}
       />
       <AccountDialog open={accountOpen} onOpenChange={setAccountOpen} />
+    </div>
+  );
+}
+
+/** Same heights as the real sections, so nothing jumps when they arrive. */
+function HomeSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div>
+        <div className="skeleton mb-3 h-5 w-28 rounded-full" />
+        <div className="grid grid-cols-4 gap-2.5">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="skeleton h-[84px] rounded-2xl" />
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="skeleton mb-3 h-5 w-32 rounded-full" />
+        <div className="skeleton h-48 rounded-3xl" />
+      </div>
+      <LoadingState variant="list" />
     </div>
   );
 }

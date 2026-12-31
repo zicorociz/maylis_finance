@@ -164,6 +164,7 @@ function RegisterPage() {
           <Button
             type="submit"
             className="w-full"
+            loading={verifying}
             disabled={verifying || otp.length !== OTP_LENGTH}
           >
             {verifying ? t("regVerifying") : t("regVerifyButton")}
@@ -175,6 +176,7 @@ function RegisterPage() {
             variant="outline"
             size="sm"
             className="h-10"
+            loading={resending}
             disabled={resending || cooldown > 0}
             onClick={onResend}
           >
@@ -209,7 +211,7 @@ function RegisterPage() {
       footer={
         <>
           {t("regHaveAccount")}{" "}
-          <Link to="/login" className="font-bold text-foreground hover:underline">
+          <Link to="/login" className="link-line font-bold text-foreground">
             {t("regLogIn")}
           </Link>
         </>
@@ -280,7 +282,7 @@ function RegisterPage() {
             </p>
           )}
         </div>
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" className="w-full" loading={submitting} disabled={submitting}>
           {submitting ? t("regSubmitting") : t("regSubmit")}
         </Button>
       </form>

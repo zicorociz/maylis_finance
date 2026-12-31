@@ -58,8 +58,8 @@ export function FeeLeakCard() {
         </div>
       ) : !data ? (
         <div role="status" className="mt-4 space-y-3" aria-busy="true">
-          <div className="h-10 w-44 animate-pulse rounded-lg bg-muted" />
-          <div className="h-3 w-full animate-pulse rounded-full bg-muted" />
+          <div className="h-10 w-44 skeleton rounded-lg" />
+          <div className="h-3 w-full skeleton rounded-full" />
         </div>
       ) : (
         <>
@@ -245,7 +245,7 @@ function BankRow({
       </div>
       {!hidden && (
         <div
-          className="mt-1.5 h-3 overflow-hidden rounded-full border border-border bg-card"
+          className="bar-grow mt-1.5 h-3 overflow-hidden rounded-full border border-border bg-card"
           role="img"
           aria-label={`${bank.bank}: ${percentText(bank.shareBp, lang)}%`}
         >

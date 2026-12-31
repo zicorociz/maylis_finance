@@ -111,7 +111,7 @@ export function CorrectionDialog({
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
-          <Button type="submit" className="w-full" disabled={saving}>
+          <Button type="submit" className="w-full" loading={saving} disabled={saving}>
             {saving ? t("corrSaving") : t("corrSubmit")}
           </Button>
         </form>
