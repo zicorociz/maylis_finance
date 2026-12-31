@@ -4,7 +4,7 @@ import type { EntryPreset } from "./entry-dialog";
 import { useLanguage } from "@/lib/i18n";
 
 const TILE =
-  "flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-tint px-1 py-3 text-center text-xs font-semibold text-brand transition-opacity hover:opacity-85";
+  "quick-tile press flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl bg-tint px-1 py-3 text-center text-xs font-semibold text-brand";
 
 export function QuickActions({ onPick }: { onPick: (mode: EntryPreset["mode"]) => void }) {
   const { t } = useLanguage();

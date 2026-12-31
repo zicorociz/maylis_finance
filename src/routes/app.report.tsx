@@ -78,7 +78,7 @@ function Report() {
     <>
       <Link
         to="/app"
-        className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand hover:underline"
+        className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand"
       >
         <ArrowLeft size={16} aria-hidden="true" />
         {t("backToHub")}
@@ -316,7 +316,7 @@ function Report() {
                         <span className="truncate font-medium">{categoryLabel(c.name)}</span>
                         <Money value={c.total} />
                       </div>
-                      <div className="h-3 overflow-hidden rounded-full border border-border bg-card">
+                      <div className="bar-grow h-2.5 overflow-hidden rounded-full bg-muted">
                         <div
                           className={`h-full rounded-full mix-${i}`}
                           style={{
@@ -333,10 +333,7 @@ function Report() {
           <section className="mt-8">
             <div className="section-heading">
               <h2 className="text-lg font-bold tracking-tight">{t("yourAccounts")}</h2>
-              <Link
-                to="/app/accounts"
-                className="text-sm font-bold text-foreground hover:underline"
-              >
+              <Link to="/app/accounts" className="link-line text-sm font-bold text-foreground">
                 {t("manageAccounts")} <ArrowRight size={14} className="inline" />
               </Link>
             </div>
@@ -379,7 +376,7 @@ function Report() {
                 <h2 className="text-lg font-bold tracking-tight">{t("recentActivity")}</h2>
                 <Link
                   to="/app/transactions"
-                  className="text-sm font-bold text-foreground hover:underline"
+                  className="link-line text-sm font-bold text-foreground"
                 >
                   {t("viewAll")} <ArrowRight size={14} className="inline" />
                 </Link>
@@ -393,7 +390,7 @@ function Report() {
                   }}
                 />
               ) : ledger.isPending || categories.isPending ? (
-                <LoadingState />
+                <LoadingState variant="list" />
               ) : (
                 <LedgerList
                   entries={ledger.data}
@@ -421,7 +418,7 @@ function Report() {
               <div className="section-heading">
                 <h2 className="text-lg font-bold tracking-tight">{t("moneyInBalance")}</h2>
                 {summary.data.reconciliationGap === 0 ? (
-                  <CheckCircle2 className="text-brand" size={20} />
+                  <CheckCircle2 className="pop-in text-brand" size={20} />
                 ) : (
                   <AlertTriangle className="text-danger" size={20} />
                 )}

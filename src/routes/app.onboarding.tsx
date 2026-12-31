@@ -92,7 +92,12 @@ function Onboarding() {
                     <Check size={18} />
                     {t("obReady")}
                   </p>
-                  <Button className="h-12 w-full" disabled={saving} onClick={() => void finish()}>
+                  <Button
+                    className="h-12 w-full"
+                    loading={saving}
+                    disabled={saving}
+                    onClick={() => void finish()}
+                  >
                     {t("obGoOverview")}
                     <ArrowRight size={17} />
                   </Button>

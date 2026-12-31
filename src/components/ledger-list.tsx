@@ -1,5 +1,5 @@
 import { Money, usePrivacy } from "@/lib/privacy";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -43,6 +43,18 @@ type Props = {
   emptyState?: React.ReactNode;
 };
 
+/** The entry just recorded, so it can be pointed out. Loading or filtering a list adds none. */
+function useAddedEntry(entries: LedgerEntry[]): string | null {
+  const known = useRef<Set<string> | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    const fresh = known.current && entries.filter((e) => !known.current!.has(e.id));
+    if (fresh?.length === 1 && known.current!.size > 0) setAdded(fresh[0]!.id);
+    known.current = new Set(entries.map((e) => e.id));
+  }, [entries]);
+  return added;
+}
+
 export function LedgerList({
   entries,
   accounts,
@@ -55,6 +67,7 @@ export function LedgerList({
   const { t } = useLanguage();
   const { flavorLabel, categoryLabel, dayLabel } = useLabels();
   const [selected, setSelected] = useState<LedgerEntry | null>(null);
+  const added = useAddedEntry(entries);
 
   const accountName = (id?: string) =>
     accounts.find((a) => a.account_id === id)?.name ?? t("ledgerUnknownAccount");
@@ -133,7 +146,10 @@ export function LedgerList({
                     : flavorLabel(flavor);
 
                 return (
-                  <li key={`${entry.kind}-${entry.id}`}>
+                  <li
+                    key={`${entry.kind}-${entry.id}`}
+                    className={entry.id === added ? "row-added" : undefined}
+                  >
                     <button
                       type="button"
                       onClick={() => setSelected(entry)}

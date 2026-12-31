@@ -17,6 +17,7 @@ export function AuthLayout({
   const [cardA = "", cardB = ""] = t("authCardTitle").split("\n");
   return (
     <main className="auth-page">
+      <div className="ambient" aria-hidden="true" />
       <section className="auth-story">
         <Logo />
         <div className="auth-story-copy">
@@ -32,7 +33,7 @@ export function AuthLayout({
             <div className="art-back-card">
               <Landmark size={27} />
             </div>
-            <div className="art-main-card">
+            <div className="art-main-card float">
               <span>maylis</span>
               <Wallet size={27} />
               <p>
@@ -45,7 +46,7 @@ export function AuthLayout({
                 <ArrowUpRight size={24} />
               </div>
             </div>
-            <span className="art-label">
+            <span className="art-label float float-late">
               <ArrowLeftRight size={17} />
               {t("authArtLabel")}
             </span>

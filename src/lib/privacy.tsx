@@ -36,13 +36,20 @@ export function Money({
   className?: string;
 }) {
   const { hidden } = usePrivacy();
+  const text = hidden
+    ? "••••••"
+    : signed && typeof value === "number"
+      ? formatSignedIDR(value)
+      : formatIDR(value);
+  // The first figure is just there; one that changes afterwards slides in, so it is noticed.
+  const [first] = useState(text);
+  const [moved, setMoved] = useState(false);
+  if (!moved && text !== first) setMoved(true);
   return (
     <span className={"tabular-nums " + className} aria-label={hidden ? "Amount hidden" : undefined}>
-      {hidden
-        ? "••••••"
-        : signed && typeof value === "number"
-          ? formatSignedIDR(value)
-          : formatIDR(value)}
+      <span key={text} className={moved ? "value-changed" : undefined}>
+        {text}
+      </span>
     </span>
   );
 }

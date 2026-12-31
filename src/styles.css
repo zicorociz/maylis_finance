@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -73,6 +74,8 @@
   color-scheme: light;
   --elevation-soft: 0 1px 2px rgba(15, 23, 42, 0.05);
   --elevation-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+  --elevation-lift: 0 2px 4px rgba(15, 23, 42, 0.04), 0 18px 36px -14px rgba(3, 105, 161, 0.28);
+  --ambient: rgba(56, 189, 248, 0.16);
   --background: #f8fafc;
   --foreground: #0f172a;
   --surface: #f1f5f9;
@@ -123,6 +126,8 @@
   color-scheme: dark;
   --elevation-soft: none;
   --elevation-card: none;
+  --elevation-lift: 0 14px 32px -12px rgba(0, 0, 0, 0.8);
+  --ambient: rgba(14, 165, 233, 0.13);
   --background: #09090b;
   --foreground: #f8fafc;
   --surface: #1b2029;
@@ -173,9 +178,6 @@
   * {
     border-color: var(--border);
     box-sizing: border-box;
-  }
-  html {
-    scroll-behavior: smooth;
   }
   body {
     margin: 0;
@@ -309,7 +311,6 @@
     font-size: 16px;
     color: var(--foreground);
     outline: none;
-    transition: box-shadow 0.15s;
   }
   .native-select:focus-visible {
     outline: none;
@@ -323,6 +324,8 @@
     padding: 70px 20px;
   }
   .app-frame {
+    position: relative;
+    isolation: isolate;
     min-height: 100dvh;
     background-color: var(--background);
   }
@@ -348,6 +351,7 @@
     width: 36px;
     height: 36px;
     flex-shrink: 0;
+    border: 1px solid var(--border);
     background: var(--tint);
     border-radius: 50%;
     font-size: 13px;
@@ -440,14 +444,13 @@
     content: "";
     position: absolute;
     pointer-events: none;
-    right: -130px;
-    top: 40px;
-    width: 230px;
-    height: 170px;
+    right: -190px;
+    top: -30px;
+    width: 360px;
+    height: 300px;
     border-radius: 50%;
-    background: var(--hero-glow);
-    opacity: 0.34;
-    filter: blur(48px);
+    background: radial-gradient(closest-side, var(--hero-glow), transparent);
+    opacity: 0.2;
   }
   .home-hero > * {
     position: relative;
@@ -477,7 +480,6 @@
     color: #ffffff;
     font-size: 15px;
     font-weight: 600;
-    transition: background 0.15s;
   }
   .hero-action:hover {
     background: rgba(8, 47, 73, 0.45);
@@ -506,14 +508,13 @@
     content: "";
     position: absolute;
     pointer-events: none;
-    width: 240px;
-    height: 240px;
+    width: 360px;
+    height: 340px;
     border-radius: 50%;
-    right: -150px;
-    top: -110px;
-    background: var(--hero-glow);
-    opacity: 0.3;
-    filter: blur(50px);
+    right: -200px;
+    top: -170px;
+    background: radial-gradient(closest-side, var(--hero-glow), transparent);
+    opacity: 0.2;
   }
   .wealth-number {
     font-size: clamp(1.6rem, 4vw, 3.3rem);
@@ -605,12 +606,6 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
     box-shadow: var(--elevation-soft);
-    transition:
-      transform 0.15s,
-      box-shadow 0.15s;
-  }
-  .account-mini:hover {
-    border-color: var(--ring);
   }
   .tone-0 {
     background: var(--card);
@@ -635,7 +630,6 @@
     font-weight: 700;
     color: var(--foreground);
     background: var(--card);
-    transition: background 0.15s;
   }
   .add-account-tile:hover {
     background: var(--tint);
@@ -656,6 +650,8 @@
     background-color: var(--background);
   }
   .auth-page {
+    position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     min-height: 100dvh;
@@ -781,6 +777,8 @@
     color: var(--foreground);
   }
   .auth-form-side {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -842,7 +840,6 @@
     font-size: 14px;
     font-weight: 600;
     color: var(--foreground);
-    transition: all 0.15s;
   }
   .nav-item:hover {
     background: var(--accent);
@@ -962,16 +959,6 @@
     font-size: 29px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 @media (max-width: 360px) {
   .metric-grid {
     grid-template-columns: 1fr;

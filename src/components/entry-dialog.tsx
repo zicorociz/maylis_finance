@@ -863,6 +863,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultAccountId, prese
               <Button
                 type="submit"
                 className="h-12 min-w-0 flex-1 px-3"
+                loading={saving}
                 disabled={
                   saving || !Number.isFinite(amount) || !Number.isFinite(fee) || missingAccounts
                 }

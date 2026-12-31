@@ -239,6 +239,7 @@ export function ReconcileDialog({
               <Button
                 type="submit"
                 className="h-12 min-w-0 flex-1 px-3"
+                loading={saving}
                 disabled={saving || !typed || !dateOk || maylis === undefined}
               >
                 {saving ? t("reconSaving") : t("reconSubmit")}

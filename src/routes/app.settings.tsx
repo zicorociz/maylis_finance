@@ -102,7 +102,7 @@ function Settings() {
               <Input id="settings-email" value={user?.email ?? ""} readOnly />
               <p className="text-xs text-muted-foreground">{t("setEmailHint")}</p>
             </div>
-            <Button type="submit" disabled={saving || !dirty || !name.trim()}>
+            <Button type="submit" loading={saving} disabled={saving || !dirty || !name.trim()}>
               {saving ? t("setSaving") : t("setSaveProfile")}
             </Button>
           </form>
@@ -222,6 +222,7 @@ function Settings() {
           <Button
             className="mt-6"
             variant="outline"
+            loading={sending}
             disabled={sending}
             onClick={() => void resetPassword()}
           >

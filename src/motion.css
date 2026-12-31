@@ -1,0 +1,463 @@
+/*
+ * Maylis motion system. Every animation in the app comes from this file.
+ *
+ *  - Purpose first: motion shows where something came from, what can be pressed, or what changed.
+ *  - Feedback 200-250ms, page entrance 400ms, scroll reveal 600ms, ambient 14s or slower.
+ *  - Only transform, translate, scale, rotate and opacity move, so nothing reflows. Colour and
+ *    shadow changes are short and happen on one element at a time.
+ *  - Hover and press use the separate `translate` / `scale` / `rotate` properties, entrances use
+ *    `transform`, so the two never fight over one element.
+ *  - prefers-reduced-motion switches all of it off (last block); src/lib/motion.ts checks it too.
+ *
+ * This file is deliberately outside the Tailwind layers, so it wins over utility classes.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --motion-quick: 200ms;
+  --motion-base: 250ms;
+  --motion-page: 400ms;
+  --motion-reveal: 600ms;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes value-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes column-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes row-added {
+  from {
+    background-color: var(--tint);
+  }
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes drift-a {
+  to {
+    transform: translate3d(-4%, 9%, 0) scale(1.08);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate3d(6%, -8%, 0) scale(1.1);
+  }
+}
+@keyframes hero-glow {
+  to {
+    transform: translate3d(6px, 46px, 0);
+    opacity: 0.34;
+  }
+}
+@keyframes float {
+  to {
+    translate: 0 -8px;
+  }
+}
+@keyframes route-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+/* ---- Page entrance: runs when a page, or content replacing its skeleton, is inserted. ---- */
+#main-content > *,
+.auth-form,
+.auth-story-copy,
+.gate-page > *,
+.page-enter > * {
+  animation: page-in var(--motion-page) var(--ease-out) backwards;
+}
+.page-enter > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+.page-enter > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+.page-enter > *:nth-child(n + 4) {
+  animation-delay: 180ms;
+}
+
+/* ---- Scroll reveal: the attribute is set by src/lib/motion.ts, never by hand. ---- */
+[data-reveal="wait"]:not(:focus-within) {
+  opacity: 0;
+}
+#main-content > [data-reveal],
+[data-reveal] {
+  animation: none;
+}
+#main-content > [data-reveal="in"],
+[data-reveal="in"] {
+  animation: reveal-in var(--motion-reveal) var(--ease-out) var(--reveal-delay, 0ms) backwards;
+}
+@media print {
+  [data-reveal="wait"] {
+    opacity: 1;
+  }
+}
+
+/* Thin line for a navigation that is not instant; quick ones never show it. */
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 2px;
+  pointer-events: none;
+  background: var(--brand-icon);
+  transform-origin: left;
+  animation: route-progress 4s var(--ease-out) 150ms both;
+}
+
+/* ---- Buttons, links and fields ---- */
+button,
+a,
+summary,
+.nav-item,
+.hero-action,
+.add-account-tile {
+  transition-property: color, background-color, border-color, box-shadow, opacity, translate, scale;
+  transition-duration: var(--motion-quick);
+  transition-timing-function: var(--ease-soft);
+}
+button svg,
+a svg,
+summary svg {
+  transition:
+    translate var(--motion-base) var(--ease-out),
+    rotate var(--motion-base) var(--ease-out),
+    scale var(--motion-base) var(--ease-out);
+}
+button:active:not(:disabled),
+a.press:active,
+a.hero-icon:active,
+a.card-surface:active,
+a.account-mini:active,
+.mobile-nav-item:active {
+  scale: 0.97;
+}
+button.ledger-row:active {
+  scale: 0.99;
+}
+input,
+textarea,
+.native-select,
+[role="combobox"] {
+  transition:
+    border-color var(--motion-quick) var(--ease-soft),
+    box-shadow var(--motion-quick) var(--ease-soft),
+    background-color var(--motion-quick) var(--ease-soft);
+}
+.link-line {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+  padding-bottom: 1px;
+  transition: background-size var(--motion-base) var(--ease-out);
+}
+.link-line:focus-visible {
+  background-size: 100% 1.5px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover,
+  a.card-surface:hover,
+  .account-card:hover,
+  .metric-card:hover,
+  .account-mini:hover {
+    translate: 0 -3px;
+    border-color: color-mix(in srgb, var(--ring) 45%, var(--border));
+    box-shadow: var(--elevation-lift);
+  }
+  .press:hover:not(:disabled) {
+    translate: 0 -1px;
+  }
+  .link-line:hover {
+    background-size: 100% 1.5px;
+  }
+  input:hover:not(:focus-visible, :disabled),
+  .native-select:hover:not(:focus-visible, :disabled) {
+    border-color: color-mix(in srgb, var(--ring) 55%, var(--input));
+  }
+  /* Icons hint at what happens: forward, back, turn, open. */
+  :is(button, a):hover > .lucide-arrow-right,
+  :is(button, a):hover > .lucide-chevron-right {
+    translate: 3px 0;
+  }
+  a:hover > .lucide-arrow-left {
+    translate: -3px 0;
+  }
+  :is(button, a):hover > .lucide-arrow-up-right {
+    translate: 2px -2px;
+  }
+  :is(button, a):hover > .lucide-arrow-down-left {
+    translate: -2px 2px;
+  }
+  :is(button, a):hover > .lucide-plus,
+  .mobile-add:hover .lucide-plus {
+    rotate: 90deg;
+  }
+  :is(button, a):hover > .lucide-settings,
+  :is(button, a):hover > .lucide-settings-2 {
+    rotate: 45deg;
+  }
+  button:hover > .lucide-refresh-cw {
+    rotate: 180deg;
+  }
+  button:hover > :is(.lucide-sun, .lucide-moon) {
+    rotate: -18deg;
+  }
+  .nav-item:hover > svg,
+  .mobile-nav-item:hover > svg,
+  .quick-tile:hover > svg {
+    scale: 1.12;
+  }
+  a:hover > .icon-tile,
+  .lift:hover > .icon-tile {
+    scale: 1.06;
+  }
+}
+.icon-tile {
+  transition: scale var(--motion-base) var(--ease-out);
+}
+.lift,
+a.card-surface,
+.account-card,
+.metric-card,
+.account-mini {
+  transition:
+    translate var(--motion-base) var(--ease-out),
+    scale var(--motion-quick) var(--ease-soft),
+    border-color var(--motion-base) var(--ease-soft),
+    box-shadow var(--motion-base) var(--ease-soft);
+}
+
+/* ---- Navigation ---- */
+.app-topbar,
+.land-header {
+  transition:
+    background-color var(--motion-base) var(--ease-soft),
+    border-color var(--motion-base) var(--ease-soft),
+    box-shadow var(--motion-base) var(--ease-soft);
+}
+.app-topbar:not(.is-scrolled),
+.land-header:not(.is-scrolled) {
+  background: transparent;
+  border-color: transparent;
+}
+.app-topbar.is-scrolled,
+.land-header.is-scrolled {
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--elevation-soft);
+}
+.land-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid transparent;
+}
+.land-header.is-scrolled {
+  border-color: var(--border);
+}
+/* One pill that slides to the active item; --i is its position in the list. */
+.nav-list {
+  position: relative;
+}
+.nav-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--tint);
+  transition:
+    transform 350ms var(--ease-out),
+    opacity var(--motion-quick) var(--ease-soft);
+}
+.nav-pill[data-active="false"] {
+  opacity: 0;
+}
+.nav-list .nav-pill {
+  inset: 0 0 auto;
+  height: 47px;
+  border-radius: 14px;
+  transform: translateY(calc(var(--i) * 55px));
+}
+.nav-list .nav-item {
+  position: relative;
+  z-index: 1;
+  height: 47px;
+}
+.nav-list .nav-item.is-active {
+  background: transparent;
+}
+.mobile-nav .nav-pill {
+  top: 8px;
+  left: 8px;
+  width: calc((100% - 16px) / 5);
+  height: 30px;
+  background: none;
+  transform: translateX(calc(var(--i) * 100%));
+}
+.mobile-nav .nav-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 52px;
+  margin-left: -26px;
+  border-radius: 15px;
+  background: var(--tint);
+}
+.mobile-nav-item,
+.mobile-add {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---- Values, bars and lists ---- */
+.value-changed {
+  display: inline-block;
+  animation: value-in var(--motion-page) var(--ease-out);
+}
+.bar-grow > * {
+  transform-origin: left;
+  animation: bar-grow 700ms var(--ease-out) 150ms backwards;
+}
+.recharts-bar-rectangle path {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: column-rise 600ms var(--ease-out) 150ms backwards;
+}
+.row-added {
+  animation: row-added 1.8s var(--ease-soft);
+}
+.pop-in {
+  animation: pop-in 450ms var(--ease-pop) 100ms backwards;
+}
+[role="dialog"],
+[role="alertdialog"] {
+  animation-timing-function: var(--ease-out);
+}
+
+/* ---- Skeletons ---- */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--muted);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--card) 70%, transparent),
+    transparent
+  );
+  animation: shimmer 1.6s var(--ease-soft) infinite;
+}
+.dark .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+}
+
+/* ---- Ambient light: soft gradients (no blur filter), moving slowly behind the content. ---- */
+.ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ambient::before,
+.ambient::after {
+  content: "";
+  position: absolute;
+  width: min(90vw, 720px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ambient), transparent);
+}
+.ambient::before {
+  top: -260px;
+  right: -180px;
+  animation: drift-a 18s ease-in-out infinite alternate;
+}
+.ambient::after {
+  top: 300px;
+  left: -340px;
+  animation: drift-b 22s ease-in-out infinite alternate;
+}
+.home-hero::after,
+.wealth-card::after {
+  animation: hero-glow 14s ease-in-out infinite alternate;
+}
+.float {
+  animation: float 5s ease-in-out infinite alternate;
+}
+.float-late {
+  animation-duration: 6.5s;
+  animation-delay: -3s;
+}
+
+/* Colours cross-fade while the theme changes; the class is removed right after. */
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition:
+    background-color 300ms var(--ease-soft),
+    border-color 300ms var(--ease-soft),
+    color 300ms var(--ease-soft),
+    fill 300ms var(--ease-soft) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .lift:hover,
+  .press:hover,
+  a.card-surface:hover,
+  .account-card:hover,
+  .metric-card:hover,
+  .account-mini:hover {
+    translate: none !important;
+  }
+}

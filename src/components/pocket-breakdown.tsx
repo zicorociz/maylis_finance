@@ -64,7 +64,10 @@ export function PocketBreakdown({
         </p>
       )}
       {!hidden && parts > 0 && (
-        <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div
+          className="bar-grow mt-4 flex h-2.5 overflow-hidden rounded-full bg-muted"
+          aria-hidden="true"
+        >
           {rows.map((row) => (
             <div
               key={row.id}

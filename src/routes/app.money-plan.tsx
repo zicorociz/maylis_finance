@@ -42,7 +42,7 @@ function MoneyPlanPage() {
       {summary.isError ? (
         <ErrorState message={t("planError")} retry={() => void summary.refetch()} />
       ) : !summary.data ? (
-        <LoadingState />
+        <LoadingState variant="cards" />
       ) : summary.data.accountCount === 0 ? (
         <EmptyStateCard
           title={t("emptyAccountsTitle")}
@@ -124,7 +124,7 @@ function EmergencyProgress({ summary }: { summary: PocketSummary }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.min(percent, 100)}
-            className="mt-1 h-2.5 overflow-hidden rounded-full bg-muted"
+            className="bar-grow mt-1 h-2.5 overflow-hidden rounded-full bg-muted"
           >
             <div
               className="h-full rounded-full bg-chart-2"

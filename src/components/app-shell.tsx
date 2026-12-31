@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   House,
@@ -18,6 +18,7 @@ import { Button } from "./ui/button";
 import { ThemeToggle } from "./theme-toggle";
 import { EntryDialog } from "./entry-dialog";
 import { cn } from "@/lib/utils";
+import { useScrolled } from "@/lib/motion";
 import { signOut, useAuth } from "@/lib/auth";
 import { useProfile } from "@/lib/profile";
 import { usePrivacy } from "@/lib/privacy";
@@ -38,9 +39,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false),
     [leaving, setLeaving] = useState(false);
   const { hidden, toggle } = usePrivacy();
+  const scrolled = useScrolled();
   const home = path === "/app" || path === "/app/";
   const active = (to: string) =>
     to === "/app" ? home || path.startsWith("/app/report") : path.startsWith(to);
+  // Which item the sliding pill sits behind; -1 when the page is not in that menu.
+  const current = NAV.findIndex((item) => active(item.to));
+  const sideIndex = active("/app/settings") ? NAV.length : current;
+  // The add button takes the third place on phones.
+  const mobileIndex = current > 1 ? current + 1 : current;
   async function logout() {
     if (leaving) return;
     setLeaving(true);
@@ -56,13 +63,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const initial = (profile.data?.full_name || user?.email || "M").charAt(0).toUpperCase();
   return (
     <div className="app-frame">
+      <div className="ambient" aria-hidden="true" />
       <a href="#main-content" className="skip-link">
         {t("navSkip")}
       </a>
       <aside className="app-sidebar">
         <Logo to="/app" />
         <p className="eyebrow mt-12 px-3">{t("navYourSpace")}</p>
-        <nav aria-label={t("navMain")} className="mt-3 space-y-2">
+        <nav aria-label={t("navMain")} className="nav-list mt-3 space-y-2">
+          <NavPill index={sideIndex} />
           {NAV.map((item) => (
             <Link
               key={item.to}
@@ -112,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       <div className="app-workspace">
         {/* On phones the home hero carries these controls itself. */}
-        <header className={cn("app-topbar", home && "max-lg:!hidden")}>
+        <header className={cn("app-topbar", scrolled && "is-scrolled", home && "max-lg:!hidden")}>
           <div className="lg:hidden">
             <Logo to="/app" />
           </div>
@@ -147,6 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <nav aria-label={t("navMobile")} className="mobile-nav">
+        <NavPill index={mobileIndex} />
         {NAV.slice(0, 2).map((item) => (
           <Link
             key={item.to}
@@ -178,6 +188,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
       <EntryDialog open={open} onOpenChange={setOpen} />
     </div>
+  );
+}
+function NavPill({ index }: { index: number }) {
+  return (
+    <span
+      className="nav-pill !mt-0"
+      aria-hidden="true"
+      data-active={index >= 0}
+      style={{ "--i": Math.max(index, 0) } as CSSProperties}
+    />
   );
 }
 export function PageHeader({ title, description }: { title: string; description?: string }) {

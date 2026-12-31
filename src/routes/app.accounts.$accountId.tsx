@@ -150,7 +150,7 @@ function AccountDetail() {
             {t("reconHistoryError")}
           </p>
         ) : history.isPending ? (
-          <div className="mt-3 h-10 animate-pulse rounded-lg bg-muted" role="status" />
+          <div className="mt-3 h-10 skeleton rounded-lg" role="status" />
         ) : history.data.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">{t("reconHistoryEmpty")}</p>
         ) : (
@@ -178,7 +178,7 @@ function AccountDetail() {
       {ledger.isError ? (
         <ErrorState title={t("acctDetailHistoryError")} retry={() => void ledger.refetch()} />
       ) : ledger.isPending ? (
-        <LoadingState />
+        <LoadingState variant="list" />
       ) : (
         <>
           <LedgerList
@@ -195,6 +195,7 @@ function AccountDetail() {
             <Button
               className="mx-auto mt-5 flex"
               variant="outline"
+              loading={ledger.isFetchingNextPage}
               disabled={ledger.isFetchingNextPage}
               onClick={() => void ledger.fetchNextPage()}
             >

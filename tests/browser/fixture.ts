@@ -369,6 +369,12 @@ const RPC_CASTS: Record<string, string> = {
 
 export async function screenshot(page: Page, name: string) {
   fs.mkdirSync("test-results/screenshots", { recursive: true });
+  // A full-page picture never scrolls, so show what is still waiting to be revealed.
+  await page.evaluate(() =>
+    document
+      .querySelectorAll("[data-reveal]")
+      .forEach((el) => el.setAttribute("data-reveal", "done")),
+  );
   await page.screenshot({
     path: `test-results/screenshots/${name}.png`,
     fullPage: !name.includes("mobile"),

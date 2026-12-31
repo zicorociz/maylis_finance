@@ -470,7 +470,7 @@ export function AccountDialog({ open, onOpenChange, account, onSaved }: Props) {
               >
                 {t("entryCancel")}
               </Button>
-              <Button type="submit" className="h-11" disabled={saving}>
+              <Button type="submit" className="h-11" loading={saving} disabled={saving}>
                 {saving ? t("accSaving") : editing ? t("accSaveChanges") : t("accAddTitle")}
               </Button>
             </DialogFooter>
